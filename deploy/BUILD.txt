@@ -1,90 +1,90 @@
-Gerado em: 06/11/2026 16:56 UTC
+Gerado em: 10/12/2026 12:24 UTC
 Comando: BUILD_TARGET=hostinger VITE_USE_MOCKS=false VITE_API_URL=/api VITE_MODULES=avaliacoes,limpeza,conferencia,chamados,numeros,historico,relatorios,fechamento npx vite build
-Zip: 482113 bytes, 85 arquivos
+Zip: 483799 bytes, 86 arquivos
 
-Arquivos (bytes):
-38	assets/_app.aguardando-DJ7LAi8J.js
-2229	assets/_app.ajuda-c5GNGyWS.js
-7406	assets/_app.avaliacoes-Dz5HJJMy.js
-6330	assets/_app.banheiros._id-tennXMGn.js
-9418	assets/_app.banheiros.index-C7AuM6TA.js
-2390	assets/_app.buscar-wwmZhSLp.js
-11743	assets/_app-C4VElj4W.js
-1169	assets/_app.chamados.concluidos-DdeddqAB.js
-5890	assets/_app.chamados._id-ypITup5q.js
-7978	assets/_app.chamados.index-DYNBdmIc.js
-4890	assets/_app.conferencia-BZi4AQvH.js
-34459	assets/_app.contratos._id-DgPJ42uD.js
-3839	assets/_app.contratos.index-BWiEvXqa.js
-7968	assets/_app.empresas._id-R5l4AlMe.js
-3094	assets/_app.empresas.index-CTUPdBkW.js
-6737	assets/_app.etiquetas-CLn1Zl5o.js
-8084	assets/_app.historico-n8N4vzcy.js
-4840	assets/_app.hoje-C0m-c0_W.js
-3731	assets/_app.minhas-limpezas._id-CCpJ4H8g.js
-4998	assets/_app.minhas-limpezas.index-yKWhvtxY.js
-13991	assets/_app.painel-D2CNJUlw.js
-5154	assets/_app.pendencias-l5_0uGCG.js
-9912	assets/_app.pessoas._id-lJWoZ1AY.js
-4232	assets/_app.pessoas.index-CQipQJk0.js
-13224	assets/_app.registrar._id-BT4AHLJF.js
-3028	assets/_app.relatar._id-Ct4kzpbC.js
-380601	assets/_app.relatorios-jpeexL6Z.js
-156	assets/arrow-left-BMC9ZtEJ.js
-265	assets/arrow-up-OkgZ2RxX.js
-78108	assets/BathroomsTab-Dzj51ChN.js
-63204	assets/button-Docag1ij.js
-4961	assets/checkbox-CummfSzl.js
-115	assets/check-BvM8uKU2.js
-121	assets/chevron-right-DzCVItmQ.js
-169	assets/circle-check-BdXftamQ.js
-239	assets/circle-question-mark-DuFjDfsH.js
-5907	assets/CleaningDetail-C9nA21O6.js
-5755	assets/CompanyForm-DgX84N6B.js
-3541	assets/ContractForm-bY3Bu-Df.js
-7157	assets/filters-DukoQWMd.js
-323809	assets/index-D0FOO0rs.js
-586	assets/input-CzBRz9LZ.js
-5032	assets/kit-Bi-gkq-n.js
-24149	assets/kit-BLuEcBag.js
-2836	assets/kit-CI7w0yj5.js
-74937	assets/kit-DWjcW631.js
-4646	assets/label-lvzhSaAD.js
-4008	assets/lazyRouteComponent-C-XQTeDc.js
-135	assets/loader-circle-BuY4WK7l.js
-3769	assets/login-CgQKVQNA.js
-555	assets/Logo-D73hdJRm.js
-8260	assets/manage-VNn7VF1X.js
-250	assets/map-pin-Bn1CJdgB.js
-4436	assets/Match-BKtXWFhp.js
-92940	assets/mocks-CDclVS2L.js
-1160	assets/modules-CEuoe4uJ.js
-3594	assets/outbox-DTbJBRBX.js
-1742	assets/PageHeader-BbVUO605.js
-267	assets/pencil-OEmKBNfe.js
-917	assets/photo-DSGs4U90.js
-144	assets/plus-CuvWe_g1.js
-310	assets/printer-BQHNCGDE.js
-23886	assets/QrSvg-BZOTyMg2.js
-8530	assets/q._token-De8_Irij.js
-38	assets/routes-DJ7LAi8J.js
-165	assets/search-CbbC3FMP.js
-2113	assets/sheet-BxepWYT3.js
-284	assets/smile-C_BXkq_S.js
-85807	assets/styles-CLL7qquk.css
-484	assets/textarea-BtLNOPbr.js
-1332	assets/toilet-D_4fuPMM.js
-319	assets/trash-2-B5DH8QIO.js
-32675	assets/ui-kit-BqIjXaX7.js
-215	assets/use-debounced-CJoMFNsz.js
-570	assets/useMatch-CRRPABU9.js
-189	assets/useNavigate-EPEvhZ0z.js
-95	assets/useQuery-DJAEXyeP.js
-4142	assets/UserForm-Ca1jFoM2.js
-491	assets/user-plus-DhvliOe4.js
-168	assets/useSuspenseQuery-BlHnRI2Q.js
-294	assets/wrench-CV102O2O.js
-20373	favicon.ico
-1099	.htaccess
-4098	index.html
-160	robots.txt
+Arquivos:
+.htaccess 1099 bytes
+assets/BathroomsTab-Bai5LVm2.js 78108 bytes
+assets/CleaningDetail-Ba6kkJy_.js 5907 bytes
+assets/CompanyForm-DH7qtoPg.js 5755 bytes
+assets/ContractForm-CeXcAP1u.js 3541 bytes
+assets/Logo-CEhn6xd1.js 555 bytes
+assets/Match-C1Cqecp8.js 4436 bytes
+assets/PageHeader-BUjk7uyU.js 1742 bytes
+assets/QrSvg-BMyeMrVQ.js 23886 bytes
+assets/UserForm-C59xlXFv.js 4142 bytes
+assets/_app-BG5Bah7Y.js 11743 bytes
+assets/_app.aguardando-DJ7LAi8J.js 38 bytes
+assets/_app.ajuda-8ehAYF7y.js 2229 bytes
+assets/_app.avaliacoes-aWl6GaQI.js 7406 bytes
+assets/_app.banheiros._id-DjcQCOUq.js 6330 bytes
+assets/_app.banheiros.index-Bigl4O3R.js 9418 bytes
+assets/_app.buscar-BOxyU0VK.js 2390 bytes
+assets/_app.chamados._id-C4jdJZu4.js 5884 bytes
+assets/_app.chamados.concluidos-BoXO5JMr.js 1169 bytes
+assets/_app.chamados.index-0u7iMf-Y.js 7978 bytes
+assets/_app.conferencia-Cjfo7Aa2.js 4890 bytes
+assets/_app.contratos._id-eMBGXVuZ.js 38377 bytes
+assets/_app.contratos.index-6epY9mw6.js 3839 bytes
+assets/_app.empresas._id-COxyd6za.js 7968 bytes
+assets/_app.empresas.index-XWrUiEAY.js 3094 bytes
+assets/_app.etiquetas-Bq6pNdwS.js 6737 bytes
+assets/_app.historico-d9E-9daE.js 8084 bytes
+assets/_app.hoje-DFOCbP3p.js 5099 bytes
+assets/_app.minhas-limpezas._id-19uZVPLD.js 3731 bytes
+assets/_app.minhas-limpezas.index-CzHDEppQ.js 4998 bytes
+assets/_app.painel-QUBFb7TX.js 13992 bytes
+assets/_app.pendencias-BHMxphIr.js 5154 bytes
+assets/_app.pessoas._id-C0i9dy6D.js 9912 bytes
+assets/_app.pessoas.index-C5oxoVBJ.js 4232 bytes
+assets/_app.registrar._id-DWicegkk.js 13229 bytes
+assets/_app.relatar._id-DbmiexRH.js 3028 bytes
+assets/_app.relatorios-DqITzE0h.js 380607 bytes
+assets/arrow-left-CQSkh5YF.js 156 bytes
+assets/arrow-up-FJH4LlhJ.js 265 bytes
+assets/button-DAh9-OT4.js 63398 bytes
+assets/check-Dv3xAvH9.js 115 bytes
+assets/checkbox-CKWS9Wbz.js 4961 bytes
+assets/chevron-right-DRnXNbSJ.js 121 bytes
+assets/circle-check-DuUUg4eu.js 169 bytes
+assets/circle-question-mark-D6ezcbCS.js 239 bytes
+assets/filters-Dyg7szm3.js 7157 bytes
+assets/index-CbzFx9zR.js 323805 bytes
+assets/input-XocDtOcu.js 586 bytes
+assets/kit-42eT9sVX.js 74932 bytes
+assets/kit-C3vMI_An.js 2836 bytes
+assets/kit-CaMpY9h6.js 24150 bytes
+assets/kit-DVdvO3-b.js 5032 bytes
+assets/label-BQy46kkJ.js 4646 bytes
+assets/lazyRouteComponent-Cfr89hvB.js 4008 bytes
+assets/loader-circle-CpFPm715.js 135 bytes
+assets/login-CNxADhrR.js 3769 bytes
+assets/manage-pQcNIh79.js 8260 bytes
+assets/map-pin-CCUbx6r6.js 250 bytes
+assets/mocks-Dk6hbveQ.js 94929 bytes
+assets/modules-C05Cru-9.js 1160 bytes
+assets/outbox-B3QvBCC0.js 3594 bytes
+assets/pencil-B1kZi0H1.js 267 bytes
+assets/photo-C-1UvKZG.js 917 bytes
+assets/plus-CtmR2mmj.js 144 bytes
+assets/printer-gTHEt7a-.js 310 bytes
+assets/q._token-BlmsDmdm.js 8531 bytes
+assets/routes-DJ7LAi8J.js 38 bytes
+assets/search-CgeaSmHz.js 165 bytes
+assets/sheet-BvAObdsr.js 2113 bytes
+assets/smile-C_kN7FOz.js 284 bytes
+assets/styles-DAe61YSo.css 85853 bytes
+assets/textarea-BxexzKLU.js 484 bytes
+assets/toilet-L6-tF4yX.js 1332 bytes
+assets/trash-2-_vr5DyBe.js 319 bytes
+assets/ui-kit-NB5fZ5k_.js 32675 bytes
+assets/use-debounced-Cq-7EjIt.js 215 bytes
+assets/useMatch-CGLuU9rz.js 570 bytes
+assets/useNavigate-B5Ef2yDE.js 189 bytes
+assets/useQuery-C0aAZoQi.js 95 bytes
+assets/useSuspenseQuery-CEdXBVo3.js 168 bytes
+assets/user-plus-Df5dTgqa.js 491 bytes
+assets/wrench-lY834yCm.js 294 bytes
+favicon.ico 20373 bytes
+index.html 4098 bytes
+robots.txt 160 bytes

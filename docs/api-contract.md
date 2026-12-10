@@ -104,3 +104,10 @@ AuditEvent = {id: integer, action: string, entity: string, entity_id: integer, b
 | POST | /bathrooms/{id}/purge | `{ confirm }` = nome do banheiro | `{ deleted: {...} }` |
 
 `confirm` é comparado sem diferença de maiúsculas; se não conferir: 422 com `fields.confirm`. Pessoas não são apagadas. Outros perfis: 403.
+
+## Dias sem limpeza (feriados e folgas)
+- GET /contracts/{id}/days-off → DayOff[] `{id, contract_id, date, reason, created_by{id,name}, created_at}`
+- POST /contracts/{id}/days-off `{date, reason?}` → 201 DayOff. Dia já marcado: 422 `fields.date` "Este dia já está marcado.".
+- POST /days-off `{date, reason?, all: true}` → `{created, date}` (admin: todos os contratos; gestor: só os dele).
+- DELETE /days-off/{id} → 204.
+- GET /me/today traz `days_off: [{contract{id,code,name}, reason}]`. Nesse dia as tarefas ficam canceladas e não entram no percentual; limpeza feita conta como extra.

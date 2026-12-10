@@ -186,3 +186,9 @@ export const getPublicQr = (token: string) => api.get<PublicQr>(`/public/q/${enc
 export const sendRating = (token: string, input: RatingInput) => api.post<{ id: number }>(`/public/q/${encodeURIComponent(token)}/ratings`, input);
 export const listRatings = (p?: { from?: ISODate | undefined; to?: ISODate | undefined; contract_id?: number | undefined; bathroom_id?: number | undefined }) =>
   api.get<RatingList>(`/ratings${qs(p)}`);
+
+// ---------- dias sem limpeza ----------
+export const listDaysOff = (contractId: number) => api.get<import("./types").DayOff[]>(`/contracts/${contractId}/days-off`);
+export const addDayOff = (contractId: number, body: { date: string; reason?: string }) => api.post<import("./types").DayOff>(`/contracts/${contractId}/days-off`, body);
+export const addDayOffAll = (body: { date: string; reason?: string }) => api.post<{ created: number; date: string }>("/days-off", { ...body, all: true });
+export const deleteDayOff = (id: number) => api.delete<void>(`/days-off/${id}`);

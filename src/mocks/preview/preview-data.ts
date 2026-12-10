@@ -31,7 +31,8 @@ export type PvClosing = {
 };
 export type RatingProblem = "sujo" | "sem_papel" | "sem_sabonete" | "mau_cheiro" | "lixo_cheio" | "vazamento" | "outro";
 export type PvRating = { id: number; bathroom_id: number; score: number; problems: RatingProblem[]; comment: string | null; created_at: string; device_key: string };
-export type PreviewDb = { version: number; generated_on: string; cleanings: PvCleaning[]; cancelled_tasks: string[]; tickets: PvTicket[]; closings: PvClosing[]; ratings: PvRating[] };
+export type PreviewDb = { version: number; generated_on: string; cleanings: PvCleaning[]; cancelled_tasks: string[]; tickets: PvTicket[]; closings: PvClosing[]; ratings: PvRating[]; days_off?: PvDayOff[] };
+export type PvDayOff = { id: number; contract_id: number; date: string; reason: string; created_by: { id: number; name: string }; created_at: string };
 
 /** Dias de histórico nos dados de exemplo e prazo de guarda das fotos. */
 export const HISTORY_DAYS = 90;

@@ -1,5 +1,6 @@
 // Rotas propostas (docs/api-contrato-proposta.md) simuladas com dados de exemplo. Só chamado por src/mocks/index.ts.
 import type { DbUser, MockDb } from "../data";
+import type { PreviewDb } from "./preview-data";
 import { handleTicketsAndReview, suggestCategory } from "./preview-tickets";
 import { handleReports, isClosed } from "./preview-reports";
 import {
@@ -113,14 +114,54 @@ export function handlePreview(method: string, path: string, query: URLSearchPara
     const p = pv();
     const date = opDate(now);
     const ids = me.role === "limpeza" ? cleaningContracts(d, me) : scope(d, me);
-    const tasks = tasksFor(d, date, ids).filter((t) => me.role !== "limpeza" || canClean(d, me.id, t.bathroom, t.contract)).map((t) => taskView(d, t, p.cleanings, p.cancelled_tasks, now)).sort(sortTasks);
+    let tasks = tasksFor(d, date, ids).filter((t) => me.role !== "limpeza" || canClean(d, me.id, t.bathroom, t.contract)).map((t) => taskView(d, t, p.cleanings, p.cancelled_tasks, now)).sort(sortTasks);
+    const offs = (p.days_off ?? []).filter((o) => o.date === date && ids.has(o.contract_id));
+    const offIds = new Set(offs.map((o) => o.contract_id));
+    const days_off = offs.map((o) => { const c = d.contracts.find((x) => x.id === o.contract_id)!; return { contract: { id: c.id, code: c.code, name: c.name }, reason: o.reason }; });
+    tasks = tasks.filter((t) => !offIds.has(t.contract.id));
     const counted = tasks.filter((t) => t.status !== "cancelled");
     return ok({
       date, now: now.toISOString(), first_name: me.name.split(" ")[0],
       contracts: d.contracts.filter((c) => ids.has(c.id) && c.status === "active").map((c) => ({ id: c.id, code: c.code, name: c.name })),
       summary: { done: counted.filter((t) => t.status === "done").length, total: counted.length },
-      next: nextTask(tasks, now), tasks,
+      next: nextTask(tasks, now), tasks, days_off,
     });
+  }
+
+  const doc = path.match(/^\/contracts\/(\d+)\/days-off$/);
+  if (doc) {
+    const cid = Number(doc[1]);
+    if (!scope(d, me).has(cid)) return err(404, "not_found", "Cadastro não encontrado.");
+    const p = pv(); p.days_off ??= [];
+    if (method === "GET") return ok(p.days_off.filter((o) => o.contract_id === cid).sort((a, b) => a.date.localeCompare(b.date)));
+    if (method === "POST") {
+      if (me.role !== "admin" && me.role !== "gestor") return err(403, "forbidden", "Você não tem permissão para isso.");
+      const date = String((body as any)?.date ?? "");
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return err(422, "validation_failed", "Confira os campos destacados.", { date: "Data inválida." });
+      if (p.days_off.some((o) => o.contract_id === cid && o.date === date)) return err(422, "validation_failed", "Confira os campos destacados.", { date: "Este dia já está marcado." });
+      const row = addOff(p, cid, date, (body as any)?.reason, me, now);
+      savePreviewSafe(); return ok(row, 201);
+    }
+  }
+  if (method === "POST" && path === "/days-off") {
+    if (me.role !== "admin" && me.role !== "gestor") return err(403, "forbidden", "Você não tem permissão para isso.");
+    const date = String((body as any)?.date ?? "");
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return err(422, "validation_failed", "Confira os campos destacados.", { date: "Data inválida." });
+    const p = pv(); p.days_off ??= [];
+    let created = 0;
+    for (const cid of scope(d, me)) {
+      if (p.days_off.some((o) => o.contract_id === cid && o.date === date)) continue;
+      addOff(p, cid, date, (body as any)?.reason, me, now); created++;
+    }
+    savePreviewSafe(); return ok({ created, date });
+  }
+  const dod = path.match(/^\/days-off\/(\d+)$/);
+  if (method === "DELETE" && dod) {
+    const p = pv(); p.days_off ??= [];
+    const o = p.days_off.find((x) => x.id === Number(dod[1]));
+    if (!o || !scope(d, me).has(o.contract_id) || (me.role !== "admin" && me.role !== "gestor")) return err(404, "not_found", "Cadastro não encontrado.");
+    p.days_off = p.days_off.filter((x) => x !== o);
+    savePreviewSafe(); return { status: 204, body: null } as Res;
   }
 
   if (method === "GET" && path === "/tasks") {
@@ -272,3 +313,10 @@ function cancelEffect(c: PvCleaning) {
   const date = c.task_id.split("-").slice(1, 4).join("-");
   return { kind: new Date() >= dayClose(date) ? ("not_done" as const) : ("pending" as const), task_date: date };
 }
+
+function addOff(p: PreviewDb, cid: number, date: string, reason: unknown, me: DbUser, now: Date) {
+  const list = p.days_off!;
+  const row = { id: list.reduce((m, o) => Math.max(m, o.id), 0) + 1, contract_id: cid, date, reason: String(reason ?? "").trim() || "Feriado", created_by: { id: me.id, name: me.name }, created_at: now.toISOString() };
+  list.push(row); return row;
+}
+function savePreviewSafe() { /* o mock grava após mutações */ }

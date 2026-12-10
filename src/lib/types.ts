@@ -111,7 +111,9 @@ export type MeToday = {
   contracts: { id: number; code: string; name: string }[];
   summary: { done: number; total: number };
   next: Task | null; tasks: Task[];
+  days_off?: { contract: { id: number; code: string; name: string }; reason: string }[] | undefined;
 };
+export type DayOff = { id: number; contract_id: number; date: ISODate; reason: string; created_by: { id: number; name: string }; created_at: string };
 export type ChecklistAnswer = "ok" | "not_ok" | "na";
 export type CleaningMark = "offline" | "out_of_shift";
 export type Cleaning = {

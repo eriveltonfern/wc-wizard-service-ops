@@ -1,7 +1,9 @@
 import { useEffect, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { toast } from "sonner";
 import { ArrowDown, ArrowUp, Pencil, Plus, Trash2 } from "lucide-react";
-import { addChecklistItem, deleteChecklistItem, reorderChecklist, updateChecklistItem, updateContract } from "@/lib/endpoints";
-import type { ChecklistItem, CleaningAccess, ContractDetail, ContractRules, PhotoRule, Shift } from "@/lib/types";
+import { addDayOff, addDayOffAll, deleteDayOff, listDaysOff, addChecklistItem, deleteChecklistItem, reorderChecklist, updateChecklistItem, updateContract } from "@/lib/endpoints";
+import type { DayOff, ChecklistItem, CleaningAccess, ContractDetail, ContractRules, PhotoRule, Shift } from "@/lib/types";
 import { cleaningAccessLabel, photoRuleLabel, shiftLabel } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -34,6 +36,7 @@ export function RulesTab({ contract: c, ctx }: { contract: ContractDetail; ctx: 
     <div className="grid gap-6 lg:grid-cols-2">
       <form className="space-y-5 rounded-[10px] border bg-card p-5" onSubmit={(ev) => { ev.preventDefault(); void save.run(); }}>
         <h2 className="text-lg font-semibold text-foreground">Regras do contrato</h2>
+        <p className="rounded-md border border-info-border bg-info-soft px-3 py-2 text-xs text-foreground">Mudanças em turnos, limpezas por dia e dias da semana já valem para hoje: as tarefas que ainda não foram feitas se ajustam na hora.</p>
         <Field label="Foto antes da limpeza" id="photo_before" error={e["photo_before"]}>
           <Options id="photo_before" value={r.photo_before} options={photoRuleLabel as Record<PhotoRule, string>} disabled={ro} onChange={(v) => setR({ ...r, photo_before: v })} />
         </Field>
@@ -76,7 +79,10 @@ export function RulesTab({ contract: c, ctx }: { contract: ContractDetail; ctx: 
         {save.error && Object.keys(e).length === 0 && <FormError error={save.error} />}
         {!ro && <PendingButton type="submit" pending={save.pending}>Salvar regras</PendingButton>}
       </form>
-      <ChecklistSection contract={c} readOnly={ro} />
+      <div className="space-y-6">
+        <ChecklistSection contract={c} readOnly={ro} />
+        <DaysOffSection contractId={c.id} readOnly={ro} />
+      </div>
     </div>
   );
 }
@@ -142,6 +148,68 @@ function ChecklistSection({ contract: c, readOnly }: { contract: ContractDetail;
       <ConfirmDialog open={!!removing} onOpenChange={(o) => !o && setRemoving(null)} title="Remover item"
         description={`Remover "${removing?.label ?? ""}" do checklist?`} submitLabel="Remover" pending={remove.pending}
         error={remove.error} onConfirm={() => removing && void remove.run(removing)} />
+    </section>
+  );
+}
+
+const WEEKDAY = ["domingo", "segunda-feira", "terça-feira", "quarta-feira", "quinta-feira", "sexta-feira", "sábado"];
+function localISO(d = new Date()) { return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; }
+
+function DaysOffSection({ contractId, readOnly }: { contractId: number; readOnly: boolean }) {
+  const q = useQuery({ queryKey: ["contracts", contractId, "days-off"], queryFn: () => listDaysOff(contractId) });
+  const [date, setDate] = useState("");
+  const [reason, setReason] = useState("Feriado");
+  const [all, setAll] = useState(false);
+  const [removing, setRemoving] = useState<DayOff | null>(null);
+  const add = useAction(async () => {
+    const body = { date, reason };
+    if (all) { const r = await addDayOffAll(body); toast.success(`Marcado em ${r.created} ${r.created === 1 ? "contrato" : "contratos"}`); return r; }
+    return addDayOff(contractId, body);
+  }, { onSuccess: () => { setDate(""); void q.refetch(); } });
+  const remove = useAction((o: DayOff) => deleteDayOff(o.id), { success: "Dia removido.", onSuccess: () => { setRemoving(null); void q.refetch(); } });
+  const fmt = (iso: string) => { const [y, m, d] = iso.split("-").map(Number); const dt = new Date(y!, m! - 1, d!); return { br: `${String(d).padStart(2, "0")}/${String(m).padStart(2, "0")}/${y}`, wd: WEEKDAY[dt.getDay()] }; };
+
+  return (
+    <section className="space-y-4 rounded-[10px] border bg-card p-5">
+      <h2 className="text-lg font-semibold text-foreground">Dias sem limpeza (feriados e folgas)</h2>
+      <p className="text-xs text-muted-foreground">Nesse dia o sistema não cobra limpeza: as tarefas ficam canceladas e não entram no percentual. Se alguém limpar mesmo assim, conta como limpeza extra.</p>
+      {q.isPending ? <p className="text-sm text-muted-foreground">Carregando…</p> : q.isError ? (
+        <div className="text-sm text-danger">Não foi possível carregar os dias. <Button variant="link" onClick={() => void q.refetch()}>Tentar de novo</Button></div>
+      ) : q.data.length === 0 ? <p className="text-sm text-muted-foreground">Nenhum dia marcado.</p> : (
+        <ul className="divide-y rounded-md border">
+          {q.data.map((o) => { const f = fmt(o.date); return (
+            <li key={o.id} className="flex flex-wrap items-center gap-2 px-3 py-2">
+              <span className="text-sm font-bold text-foreground tabular-nums">{f.br}</span>
+              <span className="text-sm text-muted-foreground">{f.wd} · {o.reason}</span>
+              <span className="flex-1" />
+              {!readOnly && <Button variant="ghost" className="min-h-11 text-danger" onClick={() => { remove.reset(); setRemoving(o); }}>Remover</Button>}
+            </li>
+          ); })}
+        </ul>
+      )}
+      {!readOnly && (
+        <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); void add.run(); }}>
+          <div className="flex flex-wrap gap-3">
+            <Field label="Data" id="dayoff_date" error={add.fields["date"]}>
+              <Input id="dayoff_date" type="date" min={localISO()} required className="h-11 w-44" value={date} onChange={(e) => setDate(e.target.value)} />
+            </Field>
+            <div className="min-w-40 flex-1">
+              <Field label="Motivo" id="dayoff_reason" error={add.fields["reason"]}>
+                <Input id="dayoff_reason" className="h-11" value={reason} onChange={(e) => setReason(e.target.value)} />
+              </Field>
+            </div>
+          </div>
+          <label className="flex min-h-11 items-center gap-2 text-sm text-foreground">
+            <input type="checkbox" className="h-5 w-5" checked={all} onChange={(e) => setAll(e.target.checked)} />
+            Aplicar em todos os meus contratos
+          </label>
+          {add.error && Object.keys(add.fields).length === 0 && <FormError error={add.error} />}
+          <PendingButton type="submit" pending={add.pending}><Plus className="h-4 w-4" />Adicionar dia</PendingButton>
+        </form>
+      )}
+      <ConfirmDialog open={!!removing} onOpenChange={(o) => !o && setRemoving(null)} title="Remover este dia?"
+        description={removing ? `${fmt(removing.date).br} (${removing.reason}) volta a ser um dia com limpezas previstas.` : ""}
+        submitLabel="Remover" pending={remove.pending} error={remove.error} onConfirm={() => removing && void remove.run(removing)} />
     </section>
   );
 }

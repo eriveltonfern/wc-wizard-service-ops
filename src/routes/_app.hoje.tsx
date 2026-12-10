@@ -46,6 +46,11 @@ function TodayPage() {
         const byShift = (["manha", "tarde", "noite"] as const).map((s) => [s, t.tasks.filter((x) => x.shift === s)] as const).filter(([, l]) => l.length);
         return (
           <>
+            {(t.days_off ?? []).map((o) => (
+              <div key={o.contract.id} role="status" className="rounded-[10px] border border-info-border bg-info-soft px-4 py-3 text-sm font-semibold text-info">
+                Hoje é {o.reason} — sem limpezas previstas ({o.contract.code})
+              </div>
+            ))}
             <div>
               <h1 className="text-2xl font-extrabold tracking-tight text-ink">{greeting(t.now)}, {t.first_name}</h1>
               <p className="mt-1 text-sm text-muted-foreground">
