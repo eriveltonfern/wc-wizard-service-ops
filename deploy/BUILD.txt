@@ -1,45 +1,45 @@
-Gerado em: 15/12/2026 12:05 UTC
+Gerado em: 15/12/2026 12:10 UTC
 Comando: BUILD_TARGET=hostinger VITE_USE_MOCKS=false VITE_API_URL=/api VITE_MODULES=avaliacoes,limpeza,conferencia,chamados,numeros,historico,relatorios,fechamento npx vite build
-Zip: 479957 bytes, 85 arquivos
+Zip: 480133 bytes, 85 arquivos
 
 Arquivos:
 .htaccess 1099 bytes
-assets/BathroomsTab-hWWNg4AY.js 78108 bytes
+assets/BathroomsTab-BcXpVELZ.js 78108 bytes
 assets/CleaningDetail-CCMCVDhC.js 5907 bytes
-assets/CompanyForm-4N3XU5JU.js 5755 bytes
+assets/CompanyForm-DhOl43Ny.js 5755 bytes
 assets/ContractForm-e4bY4aNN.js 3541 bytes
 assets/Logo-iQss_JTc.js 555 bytes
 assets/Match-BBCOd_fZ.js 4436 bytes
 assets/PageHeader-CA2Wyuo0.js 1742 bytes
 assets/QrSvg-VWk1wssa.js 23886 bytes
-assets/UserForm-DzjX0nZO.js 4142 bytes
-assets/_app-aBTI42c9.js 11743 bytes
+assets/UserForm-B6yGK426.js 4142 bytes
+assets/_app-BJELS6np.js 11743 bytes
 assets/_app.aguardando-DJ7LAi8J.js 38 bytes
-assets/_app.ajuda-1f0f1Hx_.js 2736 bytes
-assets/_app.avaliacoes-DfA8yPjM.js 7406 bytes
-assets/_app.banheiros._id-Ca6byUMn.js 6330 bytes
-assets/_app.banheiros.index-BJpsCFz8.js 9418 bytes
+assets/_app.ajuda-BuaLOLzk.js 2736 bytes
+assets/_app.avaliacoes-6jHzstOA.js 7406 bytes
+assets/_app.banheiros._id-D7iEdte3.js 6330 bytes
+assets/_app.banheiros.index-BgbVM7hF.js 9418 bytes
 assets/_app.buscar-y2i-EHO1.js 2390 bytes
-assets/_app.chamados._id-Cd60-mDM.js 5884 bytes
-assets/_app.chamados.concluidos-n_MD7aXL.js 1169 bytes
-assets/_app.chamados.index-C8VIIhl9.js 7978 bytes
-assets/_app.conferencia-CRuikR58.js 4890 bytes
-assets/_app.contratos._id-88Dv60cd.js 38377 bytes
-assets/_app.contratos.index-DDDttEZH.js 3839 bytes
-assets/_app.empresas._id-DEzl0m0C.js 7968 bytes
-assets/_app.empresas.index-C85mPqFq.js 3094 bytes
-assets/_app.etiquetas-kBcp5Vky.js 6737 bytes
-assets/_app.historico-B6Wt1yBx.js 8084 bytes
-assets/_app.hoje-CIzyhvxm.js 5130 bytes
-assets/_app.minhas-limpezas._id-Dfgn_UoM.js 3731 bytes
-assets/_app.minhas-limpezas.index-CiJjeNV3.js 4998 bytes
-assets/_app.painel-B22WjXFb.js 14372 bytes
-assets/_app.pendencias-Bzjs4hGE.js 5173 bytes
-assets/_app.pessoas._id-flrBqx7V.js 9912 bytes
-assets/_app.pessoas.index-D18mkvWc.js 4232 bytes
-assets/_app.registrar._id-fuQKOHz_.js 13492 bytes
-assets/_app.relatar._id-DV-wL0Eg.js 3028 bytes
-assets/_app.relatorios-BqKwzG5j.js 380608 bytes
+assets/_app.chamados._id-v0DHCR5L.js 5884 bytes
+assets/_app.chamados.concluidos-BeZ-qDb1.js 1169 bytes
+assets/_app.chamados.index-BOz7lkAd.js 7978 bytes
+assets/_app.conferencia-CkkqgS2m.js 4890 bytes
+assets/_app.contratos._id-91E1iHb8.js 38688 bytes
+assets/_app.contratos.index-HwuaiHLQ.js 3839 bytes
+assets/_app.empresas._id-BF9u4EEK.js 7968 bytes
+assets/_app.empresas.index-CZWaeAYt.js 3094 bytes
+assets/_app.etiquetas-BfrvHk4G.js 6737 bytes
+assets/_app.historico-CpHSs49X.js 8084 bytes
+assets/_app.hoje-DHjOKSLK.js 5130 bytes
+assets/_app.minhas-limpezas._id-DAZ_DUzg.js 3731 bytes
+assets/_app.minhas-limpezas.index-BSUCcN4Z.js 4998 bytes
+assets/_app.painel-wjpGsMvX.js 14372 bytes
+assets/_app.pendencias-BHcG2Cw4.js 5173 bytes
+assets/_app.pessoas._id-D2ysl_8g.js 9912 bytes
+assets/_app.pessoas.index-BMl251Uq.js 4232 bytes
+assets/_app.registrar._id-j2dl4gWh.js 13492 bytes
+assets/_app.relatar._id-C0JRbsyP.js 3028 bytes
+assets/_app.relatorios-HDKlNXEv.js 380608 bytes
 assets/arrow-left-Cm1tiAK_.js 156 bytes
 assets/arrow-up-DCMBeX2o.js 265 bytes
 assets/button-Dv6fiNha.js 63398 bytes
@@ -49,7 +49,7 @@ assets/chevron-right-ZQ-moGOP.js 121 bytes
 assets/circle-check-D6Lr6p1A.js 169 bytes
 assets/circle-question-mark-t5jCTP0L.js 239 bytes
 assets/filters-DQrS80aF.js 7157 bytes
-assets/index-DaI4k90A.js 323805 bytes
+assets/index-BSWYjUf0.js 323805 bytes
 assets/input-bdcBEw1D.js 586 bytes
 assets/kit-5qp2Mw0M.js 4565 bytes
 assets/kit-BvbFLMgE.js 24150 bytes
@@ -58,8 +58,8 @@ assets/kit-DYBWboBY.js 2994 bytes
 assets/label-DT79HoDQ.js 4646 bytes
 assets/lazyRouteComponent-Den7qa-E.js 4008 bytes
 assets/loader-circle-CpaEmOQ1.js 135 bytes
-assets/login-BX_g28G9.js 3769 bytes
-assets/manage-DwoNIF_G.js 8260 bytes
+assets/login-DLW0tL1W.js 3769 bytes
+assets/manage-B1hUrNWH.js 8260 bytes
 assets/map-pin-CA-o17zl.js 250 bytes
 assets/mocks-BkFgdegb.js 94965 bytes
 assets/modules-CJ5P5vVl.js 1160 bytes
@@ -68,7 +68,7 @@ assets/pencil-2CEEpxzS.js 267 bytes
 assets/photo-CV23DkOt.js 917 bytes
 assets/plus-Ctt_rUS3.js 144 bytes
 assets/printer--gQotUa2.js 310 bytes
-assets/q._token-DNwNjAPZ.js 8531 bytes
+assets/q._token-DlTq6F05.js 8531 bytes
 assets/routes-DJ7LAi8J.js 38 bytes
 assets/search-DJv9o56x.js 165 bytes
 assets/sheet-BX-y1MRO.js 2113 bytes

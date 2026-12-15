@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { ArrowDown, ArrowUp, Pencil, Plus, Trash2 } from "lucide-react";
 import { addDayOff, addDayOffAll, deleteDayOff, listDaysOff, addChecklistItem, deleteChecklistItem, reorderChecklist, updateChecklistItem, updateContract } from "@/lib/endpoints";
@@ -156,6 +156,7 @@ const WEEKDAY = ["domingo", "segunda-feira", "terça-feira", "quarta-feira", "qu
 function localISO(d = new Date()) { return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; }
 
 function DaysOffSection({ contractId, readOnly }: { contractId: number; readOnly: boolean }) {
+  const qc = useQueryClient();
   const q = useQuery({ queryKey: ["contracts", contractId, "days-off"], queryFn: () => listDaysOff(contractId) });
   const [date, setDate] = useState("");
   const [reason, setReason] = useState("Feriado");
@@ -165,14 +166,23 @@ function DaysOffSection({ contractId, readOnly }: { contractId: number; readOnly
     const body = { date, reason };
     if (all) { const r = await addDayOffAll(body); toast.success(`Marcado em ${r.created} ${r.created === 1 ? "contrato" : "contratos"}`); return r; }
     return addDayOff(contractId, body);
-  }, { onSuccess: () => { setDate(""); void q.refetch(); } });
+  }, { onSuccess: () => {
+    setDate("");
+    void q.refetch();
+    void qc.invalidateQueries({ queryKey: ["pending-tasks"] });
+    void qc.invalidateQueries({ queryKey: ["stats"] });
+  } });
   const remove = useAction((o: DayOff) => deleteDayOff(o.id), { success: "Dia removido.", onSuccess: () => { setRemoving(null); void q.refetch(); } });
   const fmt = (iso: string) => { const [y, m, d] = iso.split("-").map(Number); const dt = new Date(y!, m! - 1, d!); return { br: `${String(d).padStart(2, "0")}/${String(m).padStart(2, "0")}/${y}`, wd: WEEKDAY[dt.getDay()] }; };
+  const today = localISO();
+  const earliest = new Date();
+  earliest.setDate(earliest.getDate() - 60);
+  const minDate = localISO(earliest);
 
   return (
     <section className="space-y-4 rounded-[10px] border bg-card p-5">
       <h2 className="text-lg font-semibold text-foreground">Dias sem limpeza (feriados e folgas)</h2>
-      <p className="text-xs text-muted-foreground">Nesse dia o sistema não cobra limpeza: as tarefas ficam canceladas e não entram no percentual. Se alguém limpar mesmo assim, conta como limpeza extra.</p>
+      <p className="text-xs text-muted-foreground">Nesse dia o sistema não cobra limpeza: as tarefas ficam canceladas e não entram no percentual. Se alguém limpar mesmo assim, conta como limpeza extra. Esqueceu de marcar um feriado? Dá para marcar dias que já passaram (até 60 dias): as limpezas não feitas daquele dia deixam de contar.</p>
       {q.isPending ? <p className="text-sm text-muted-foreground">Carregando…</p> : q.isError ? (
         <div className="text-sm text-danger">Não foi possível carregar os dias. <Button variant="link" onClick={() => void q.refetch()}>Tentar de novo</Button></div>
       ) : q.data.length === 0 ? <p className="text-sm text-muted-foreground">Nenhum dia marcado.</p> : (
@@ -182,7 +192,7 @@ function DaysOffSection({ contractId, readOnly }: { contractId: number; readOnly
               <span className="text-sm font-bold text-foreground tabular-nums">{f.br}</span>
               <span className="text-sm text-muted-foreground">{f.wd} · {o.reason}</span>
               <span className="flex-1" />
-              {!readOnly && <Button variant="ghost" className="min-h-11 text-danger" onClick={() => { remove.reset(); setRemoving(o); }}>Remover</Button>}
+              {!readOnly && o.date >= today && <Button variant="ghost" className="min-h-11 text-danger" onClick={() => { remove.reset(); setRemoving(o); }}>Remover</Button>}
             </li>
           ); })}
         </ul>
@@ -191,7 +201,7 @@ function DaysOffSection({ contractId, readOnly }: { contractId: number; readOnly
         <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); void add.run(); }}>
           <div className="flex flex-wrap gap-3">
             <Field label="Data" id="dayoff_date" error={add.fields["date"]}>
-              <Input id="dayoff_date" type="date" min={localISO()} required className="h-11 w-44" value={date} onChange={(e) => setDate(e.target.value)} />
+              <Input id="dayoff_date" type="date" min={minDate} required className="h-11 w-44" value={date} onChange={(e) => setDate(e.target.value)} />
             </Field>
             <div className="min-w-40 flex-1">
               <Field label="Motivo" id="dayoff_reason" error={add.fields["reason"]}>

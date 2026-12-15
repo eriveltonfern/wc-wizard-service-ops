@@ -14,3 +14,9 @@
 - [x] Atualizar os textos de ajuda.
 - [x] Verificar tipos e testes vitest.
 - [x] Gerar e conferir o pacote Hostinger com o comando atual.
+
+# Feriados passados
+- [x] Permitir marcar até 60 dias atrás e esconder remoção de dias passados.
+- [x] Atualizar pendências e números após adicionar.
+- [x] Verificar tipos e testes vitest.
+- [x] Gerar e conferir o pacote Hostinger com o comando atual.
