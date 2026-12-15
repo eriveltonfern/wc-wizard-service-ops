@@ -190,7 +190,7 @@ function contract(d: MockDb, c: DbContract): Contract {
   const co = d.companies.find((x) => x.id === c.company_id)!;
   const mg = c.manager_id ? d.users.find((u) => u.id === c.manager_id) : undefined;
   return { id: c.id, code: c.code, name: c.name, company: { id: co.id, name: co.name }, manager: mg ? { id: mg.id, name: mg.name } : undefined,
-    starts_on: c.starts_on, ends_on: opt(c.ends_on), status: c.status, timezone: c.timezone, rules: { ...c.rules },
+    starts_on: c.starts_on, ends_on: opt(c.ends_on), status: c.status, timezone: c.timezone, rules: { ...c.rules, monthly_goal: c.rules.monthly_goal ?? null },
     counts: { bathrooms: d.bathrooms.filter((b) => b.contract_id === c.id).length, teams: d.teams.filter((t) => t.contract_id === c.id).length } };
 }
 function fiscalLink(d: MockDb, id: number): FiscalLink {
@@ -430,12 +430,14 @@ function contractInput(d: MockDb, body: Body, existing?: DbContract) {
   else if (rawShifts.some((s) => !["manha", "tarde", "noite"].includes(String(s)))) v.fail("shifts", MSG.option);
   else shifts = [...new Set(rawShifts as ("manha" | "tarde" | "noite")[])];
   const target = v.int("monthly_target", true, 1);
+  const goal = v.int("monthly_goal", false, 1);
+  if (goal !== null && goal > 1000000) v.fail("monthly_goal", "Informe um valor de 1 a 1000000.");
   if (target !== null && target > 100) v.fail("monthly_target", "Informe um valor de 1 a 100.");
   if (v.fields["monthly_target"] === MSG.option) v.fields["monthly_target"] = "Informe um valor de 1 a 100.";
   const access = v.oneOf("cleaning_access", ["all", "assigned"] as const, true);
   v.done();
   return { company_id: company_id!, code: code!, name: name!, starts_on: starts_on!, ends_on: ends_on, manager_id: manager_id, timezone: timezone!,
-    rules: { photo_before: photo_before!, photo_after: photo_after!, default_cleanings_per_day: cpd!, default_weekdays: wd!, shifts, monthly_target: target!, cleaning_access: access! } };
+    rules: { photo_before: photo_before!, photo_after: photo_after!, default_cleanings_per_day: cpd!, default_weekdays: wd!, shifts, monthly_goal: goal, monthly_target: target!, cleaning_access: access! } };
 }
 on("GET", "/contracts", ({ d, me, query }) => {
   const ids = scopeIds(d, me);

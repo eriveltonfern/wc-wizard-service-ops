@@ -4,6 +4,26 @@ import { handleMock, resetMockDb } from "@/mocks";
 const r = (m: string, p: string, b: unknown = null, id: number | null = 1) => handleMock(m, p, b, id === null ? null : `mock-token-${id}`) as any;
 const day = (back: number) => { const d = new Date(); d.setDate(d.getDate() - back); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
 
+it("meta mensal em quantidade é opcional e salva junto das regras", () => {
+  resetMockDb();
+  expect(r("GET", "/contracts/1").body.data.rules.monthly_goal).toBeNull();
+  expect(r("PATCH", "/contracts/1", { monthly_goal: 66, monthly_target: 100 }).body.data.rules).toMatchObject({ monthly_goal: 66, monthly_target: 100 });
+  expect(r("GET", "/contracts/1").body.data.rules.monthly_goal).toBe(66);
+  expect(r("PATCH", "/contracts/1", { monthly_goal: null }).body.data.rules.monthly_goal).toBeNull();
+});
+
+it("meta mensal em quantidade aceita apenas inteiros de 1 a 1000000", () => {
+  resetMockDb();
+  for (const monthly_goal of [0, -1, 1.5, 1000001]) {
+    const res = r("PATCH", "/contracts/1", { monthly_goal });
+    expect(res.status).toBe(422);
+    expect(res.body.error.fields.monthly_goal).toBeTruthy();
+  }
+  for (const monthly_goal of [1, 1000000]) {
+    expect(r("PATCH", "/contracts/1", { monthly_goal }).body.data.rules.monthly_goal).toBe(monthly_goal);
+  }
+});
+
 it("meta do contrato decide o \"Abaixo da meta\" (e não 95% fixo)", () => {
   resetMockDb();
   expect(r("PATCH", "/contracts/1", { monthly_target: 0 }).body.error.fields.monthly_target).toBe("Informe um valor de 1 a 100.");

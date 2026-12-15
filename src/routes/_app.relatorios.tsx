@@ -4,7 +4,7 @@ import { ArrowDown, ArrowUp, BarChart3, ChevronRight, Download, History, Search 
 import { useMemo, useState } from "react";
 import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { getStats } from "@/lib/endpoints";
-import { fmtShort } from "@/lib/format";
+import { goalSummary, fmtShort } from "@/lib/format";
 import type { StatTotals } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { isModuleOn } from "@/lib/modules";
@@ -124,8 +124,8 @@ function RelatoriosPage() {
               <DataCard title={search.empresa ? "Por contrato" : "Por empresa"} actions={<Button variant="link" className="h-auto p-0" onClick={() => set({ aba: "empresas" })}>Detalhar</Button>}>
                 <ul className="divide-y">
                   {search.empresa
-                    ? q.data.by_contract.map((c) => <DrillRow key={c.contract.id} onClick={() => set({ contrato: c.contract.id })} title={`${c.contract.code} · ${c.contract.name}`} detail={`${c.done} de ${c.expected}`} t={c} />)
-                    : q.data.by_company.map((c) => <DrillRow key={c.company.id} onClick={() => set({ empresa: c.company.id })} title={c.company.name} detail={`${c.done} de ${c.expected}`} t={c} />)}
+                    ? q.data.by_contract.map((c) => <DrillRow key={c.contract.id} onClick={() => set({ contrato: c.contract.id })} title={`${c.contract.code} · ${c.contract.name}`} detail={`${c.done} de ${goalSummary(c).value}`} t={c} />)
+                    : q.data.by_company.map((c) => <DrillRow key={c.company.id} onClick={() => set({ empresa: c.company.id })} title={c.company.name} detail={`${c.done} de ${goalSummary(c).value}`} t={c} />)}
                 </ul>
               </DataCard>
             </div>
@@ -159,9 +159,9 @@ function DrillRow({ title, detail, t, onClick }: { title: string; detail?: strin
         <span className="min-w-0 flex-1">
           <span className="block truncate font-bold text-ink">{title}</span>
           {detail && <span className="block truncate text-muted-foreground">{detail}</span>}
-          {t && <span className="mt-1.5 block h-1.5 overflow-hidden rounded-full bg-secondary"><span className={cn("block h-full rounded-full", barTone(t.compliance))} style={{ width: `${Math.round((t.compliance ?? 0) * 100)}%` }} /></span>}
+          {t && <span className="mt-1.5 block h-1.5 overflow-hidden rounded-full bg-secondary"><span className={cn("block h-full rounded-full", barTone(goalSummary(t).attained))} style={{ width: `${Math.round((goalSummary(t).attained ?? 0) * 100)}%` }} /></span>}
         </span>
-        {t && <Pill tone={complianceTone(t.compliance, t.target)}>{pct(t.compliance)}</Pill>}
+        {t && <Pill tone={complianceTone(goalSummary(t).attained, t.target)}>{pct(goalSummary(t).attained)}</Pill>}
         <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
       </button>
     </li>
@@ -178,11 +178,11 @@ function SortTable({ title, rows, searchable, historySearch }: { title: string; 
   const [onlyBelow, setOnlyBelow] = useState(false);
   const norm = (v: string) => v.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
   const list = useMemo(() => {
-    const out = rows.filter((r) => (!text || norm(`${r.name} ${r.sub}`).includes(norm(text))) && (!onlyBelow || (r.t.expected > 0 && !metGoal(r.t.compliance, r.t.target))));
-    const val = (r: Row) => (sort.k === "name" ? r.name : (r.t[sort.k] ?? -1));
+    const out = rows.filter((r) => (!text || norm(`${r.name} ${r.sub}`).includes(norm(text))) && (!onlyBelow || (goalSummary(r.t).value > 0 && !metGoal(goalSummary(r.t).attained, r.t.target))));
+    const val = (r: Row) => (sort.k === "name" ? r.name : (sort.k === "expected" ? goalSummary(r.t).value : sort.k === "compliance" ? goalSummary(r.t).attained ?? -1 : r.t[sort.k] ?? -1));
     return out.sort((a, b) => { const x = val(a), y = val(b); const c = typeof x === "string" ? x.localeCompare(y as string, "pt-BR") : (x as number) - (y as number); return sort.asc ? c : -c; });
   }, [rows, text, onlyBelow, sort]);
-  const below = rows.filter((r) => r.t.expected > 0 && !metGoal(r.t.compliance, r.t.target)).length;
+  const below = rows.filter((r) => goalSummary(r.t).value > 0 && !metGoal(goalSummary(r.t).attained, r.t.target)).length;
   const Th = ({ k, children, right }: { k: SortKey; children: string; right?: boolean }) => (
     <th className={cn("px-4 py-2", right && "text-right")} aria-sort={sort.k === k ? (sort.asc ? "ascending" : "descending") : "none"}>
       <button type="button" className="inline-flex items-center gap-1 font-semibold uppercase hover:text-ink" onClick={() => setSort({ k, asc: sort.k === k ? !sort.asc : k === "name" || k === "compliance" })}>
@@ -217,11 +217,11 @@ function SortTable({ title, rows, searchable, historySearch }: { title: string; 
                     {r.to ? <Link to="/historico" search={{ ...historySearch, ...r.to }} className="font-bold text-ink hover:underline">{r.name}</Link> : <span className="font-bold text-ink">{r.name}</span>}
                     {r.sub && <span className="block text-xs text-muted-foreground">{r.sub}</span>}
                   </td>
-                  <td className="px-4 py-2.5 text-right tabular-nums">{r.t.expected}</td>
+                  <td className="px-4 py-2.5 text-right tabular-nums">{goalSummary(r.t).value}</td>
                   <td className="px-4 py-2.5 text-right tabular-nums">{r.t.done}</td>
                   <td className={cn("px-4 py-2.5 text-right tabular-nums", r.t.not_done > 0 && "font-semibold text-danger")}>{r.t.not_done}</td>
                   <td className="px-4 py-2.5 text-right tabular-nums text-muted-foreground">{r.t.extras}</td>
-                  <td className="px-4 py-2.5 text-right"><Pill tone={complianceTone(r.t.compliance, r.t.target)}>{pct(r.t.compliance)}</Pill></td>
+                  <td className="px-4 py-2.5 text-right"><Pill tone={complianceTone(goalSummary(r.t).attained, r.t.target)}>{pct(goalSummary(r.t).attained)}</Pill></td>
                   <td className="px-2 text-muted-foreground print:hidden">{(r.onClick || r.to) && <ChevronRight className="h-4 w-4" aria-hidden />}</td>
                 </tr>
               ))}

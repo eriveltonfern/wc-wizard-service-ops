@@ -36,3 +36,9 @@
 - [x] Ajustar cartões e textos do Histórico, Painel, Relatórios e Ajuda, sem alterar API.
 - [x] Verificar tipos e testes vitest.
 - [x] Regenerar e validar pacote Hostinger com o comando do BUILD.txt.
+
+# Meta mensal digitada
+- [x] Adicionar quantidade opcional nas Regras e campos da API nos tipos e mocks.
+- [x] Exibir meta e percentual enviados pela API nas telas e atualizar Ajuda.
+- [x] Verificar tipos e vitest.
+- [x] Regenerar e validar pacote Hostinger com o comando do BUILD.txt.

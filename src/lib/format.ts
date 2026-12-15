@@ -1,5 +1,10 @@
 import type { Bathroom, ContractStatus, StatTotals } from "./types";
 
+/** Seleciona os indicadores enviados pela API, sem recalcular a meta mensal. */
+export function goalSummary(t: Pick<StatTotals, "goal" | "goal_attained" | "expected" | "compliance">) {
+  return { value: t.goal ?? t.expected, attained: t.goal != null ? t.goal_attained : t.compliance };
+}
+
 /** Total exibido inclui extras; não altera os indicadores de cumprimento enviados pela API. */
 export function realizedSummary(t: Pick<StatTotals, "done" | "extras" | "expected">) {
   const planned = (n: number) => `${n} ${n === 1 ? "prevista" : "previstas"}`;

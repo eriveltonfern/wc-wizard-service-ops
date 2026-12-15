@@ -1,6 +1,19 @@
 import { expect, it } from "vitest";
 import { handleMock, resetMockDb } from "@/mocks";
-import { realizedSummary } from "@/lib/format";
+import { goalSummary, realizedSummary } from "@/lib/format";
+
+it("meta digitada usa quantidade e percentual enviados pela API", () => {
+  const t = Object.freeze({ goal: 66, goal_attained: 0.5, expected: 90, compliance: 0.2 });
+  expect(goalSummary(t)).toEqual({ value: 66, attained: 0.5 });
+});
+
+it("sem meta digitada mantém meta e percentual automáticos", () => {
+  expect(goalSummary({ goal: null, goal_attained: null, expected: 90, compliance: 0.2 })).toEqual({ value: 90, attained: 0.2 });
+});
+
+it("meta digitada sem percentual não recalcula o indicador na interface", () => {
+  expect(goalSummary({ goal: 66, goal_attained: null, expected: 90, compliance: 0.2 })).toEqual({ value: 66, attained: null });
+});
 
 it("Realizadas inclui uma prevista e uma extra, sem alterar os totais previstos", () => {
   const t = Object.freeze({ done: 1, extras: 1, expected: 1 });
@@ -22,6 +35,12 @@ it("regra única: cumprimento = realizado ÷ previsto; extras ficam fora do %", 
   resetMockDb();
   const s = r("GET", `/stats?month=${month()}`).body.data;
   const t = s.totals;
+  expect(t.goal).toBeNull();
+  expect(t.goal_attained).toBeNull();
+  for (const c of s.by_contract) {
+    expect(c.goal).toBeNull();
+    expect(c.goal_attained).toBeNull();
+  }
   expect(t.expected).toBe(t.done + t.not_done + t.pending);
   expect(t.compliance).toBeCloseTo(t.done / t.expected, 10);
   expect(t.done).toBe(t.on_time + t.late_done);

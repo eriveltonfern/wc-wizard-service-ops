@@ -4,7 +4,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Lock, Printer } from "lucide-react";
 import { closeMonth, listClosings, reopenMonth } from "@/lib/endpoints";
 import type { Closing, StatTotals } from "@/lib/types";
-import { realizedSummary } from "@/lib/format";
+import { goalSummary, realizedSummary } from "@/lib/format";
 import { DataCard, ErrorState, KpiCard, KpiGrid, Pill, SkeletonBlock, type Tone } from "@/components/ui-kit";
 import { ConfirmDialog, ReasonDialog, useAction } from "@/components/contracts/kit";
 import { fmtDateTime } from "@/components/tickets/kit";
@@ -20,25 +20,29 @@ export const monthLabel = (m: string) => { const [y, mo] = m.split("-").map(Numb
 
 /** Selos de um banheiro/contrato abaixo da meta. */
 export function GoalPills({ t }: { t: StatTotals }) {
+  const { attained } = goalSummary(t);
   return (
     <>
       {t.pending > 0 && <Pill tone="info">faltam {t.pending}</Pill>}
       {t.not_done > 0 && <Pill tone="danger">{plural(t.not_done, "vencida", "vencidas")}</Pill>}
-      {metGoal(t.compliance, t.target) ? <Pill tone="success">Meta atingida</Pill> : <Pill tone="warning">Meta não atingida</Pill>}
-      <Pill tone={complianceTone(t.compliance, t.target)}>{pct(t.compliance)}</Pill>
+      {metGoal(attained, t.target) ? <Pill tone="success">Meta atingida</Pill> : <Pill tone="warning">Meta não atingida</Pill>}
+      <Pill tone={complianceTone(attained, t.target)}>{pct(attained)}</Pill>
     </>
   );
 }
 
 /** Os 4 números do cumprimento (Relatórios e Fechamento). */
 export function ComplianceKpis({ t }: { t: StatTotals }) {
-  const realized = realizedSummary(t);
+  const realized = realizedSummary({ ...t, expected: t.goal ?? t.expected });
+  const { value: goal, attained } = goalSummary(t);
   return (
     <KpiGrid>
-      <KpiCard label="% atingido" tone={complianceTone(t.compliance, t.target)} value={pct(t.compliance)} caption={`executadas ÷ meta · meta do contrato ${pct(t.target)}`} />
+      <KpiCard label="% atingido" tone={complianceTone(attained, t.target)} value={pct(attained)} caption={t.goal != null ? `${t.done} de ${goal}` : `executadas ÷ meta · meta do contrato ${pct(t.target)}`} />
       <KpiCard label="Executadas" tone="info" value={realized.value} caption={realized.caption} />
       <KpiCard label="Não feitas" tone={t.not_done ? "danger" : "success"} value={t.not_done} caption="o dia passou sem limpeza" />
-      <KpiCard label="Extras (fora da meta)" tone="neutral" value={t.extras} caption="não entram na meta" />
+      {t.goal != null
+        ? <KpiCard label="Meta" tone="info" value={goal} caption="meta do mês definida no contrato" />
+        : <KpiCard label="Extras (fora da meta)" tone="neutral" value={t.extras} caption="não entram na meta" />}
     </KpiGrid>
   );
 }
@@ -63,7 +67,8 @@ function ClosingCard({ c, onChange }: { c: Closing; onChange: () => void }) {
   const close = useAction(() => closeMonth(c.contract_id, c.month), { success: "Mês fechado.", onSuccess: () => { setCloseOpen(false); onChange(); } });
   const reopen = useAction((reason: string) => reopenMonth(c.id!, reason), { success: "Mês reaberto.", onSuccess: () => { setReopenOpen(false); onChange(); } });
   const t = c.totals;
-  const realized = realizedSummary(t);
+  const realized = realizedSummary({ ...t, expected: t.goal ?? t.expected });
+  const { value: goal, attained } = goalSummary(t);
   return (
     <DataCard
       title={monthLabel(c.month).replace(/^./, (x) => x.toUpperCase())}
@@ -77,8 +82,8 @@ function ClosingCard({ c, onChange }: { c: Closing; onChange: () => void }) {
         </div>
       }>
       <dl className="grid grid-cols-2 gap-4 p-4 text-sm sm:grid-cols-5">
-        {[["% atingido", pct(t.compliance)], ["Meta", t.expected], ["Executadas", realized.value], ["Não feitas", t.not_done], ["Extras (fora da meta)", t.extras]].map(([k, v]) => (
-          <div key={k as string}><dt className="text-xs font-semibold uppercase text-muted-foreground">{k}</dt><dd className="text-xl font-extrabold tabular-nums text-ink">{v}</dd>{k === "Executadas" && <p className="text-xs text-muted-foreground">{realized.caption}</p>}</div>
+        {[["% atingido", pct(attained)], ["Meta", goal], ["Executadas", realized.value], ["Não feitas", t.not_done], ["Extras (fora da meta)", t.extras]].map(([k, v]) => (
+          <div key={k as string}><dt className="text-xs font-semibold uppercase text-muted-foreground">{k}</dt><dd className="text-xl font-extrabold tabular-nums text-ink">{v}</dd>{k === "Executadas" && <p className="text-xs text-muted-foreground">{realized.caption}</p>}{t.goal != null && k === "Meta" && <p className="text-xs text-muted-foreground">meta do mês definida no contrato</p>}{t.goal != null && k === "% atingido" && <p className="text-xs text-muted-foreground">{t.done} de {goal}</p>}</div>
         ))}
       </dl>
       {!c.ended && c.status === "open" && <p className="border-t px-4 py-2 text-xs text-muted-foreground">O mês ainda não terminou. Os números mudam até o último dia.</p>}

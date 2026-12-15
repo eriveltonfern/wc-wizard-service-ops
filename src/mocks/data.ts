@@ -39,7 +39,7 @@ export const DEFAULT_CHECKLIST = ["Piso limpo", "Papel higiênico abastecido", "
 export const defaultRules = (): ContractRules => ({
   photo_before: "required", photo_after: "required",
   default_cleanings_per_day: 1, default_weekdays: [1, 2, 3, 4, 5, 6, 7], shifts: ["manha", "tarde", "noite"],
-  monthly_target: 95, cleaning_access: "all",
+  monthly_goal: null, monthly_target: 95, cleaning_access: "all",
 });
 
 const PW = "wccheck123";

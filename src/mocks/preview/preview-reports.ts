@@ -10,10 +10,11 @@ import { type Body, type Res, cleaningView, err, num, ok, scope } from "./previe
 export type Totals = {
   expected: number; done: number; not_done: number; pending: number; late_pending: number; cancelled: number;
   extras: number; on_time: number; late_done: number; compliance: number | null;
+  goal: number | null; goal_attained: number | null;
   /** Meta (0–1): a do contrato; somando contratos, média ponderada pelo previsto. Guardamos a soma meta×previsto em target_w. */
   target: number; target_w?: number;
 };
-const zero = (): Totals => ({ expected: 0, done: 0, not_done: 0, pending: 0, late_pending: 0, cancelled: 0, extras: 0, on_time: 0, late_done: 0, compliance: null, target: 0.95, target_w: 0 });
+const zero = (): Totals => ({ expected: 0, done: 0, not_done: 0, pending: 0, late_pending: 0, cancelled: 0, extras: 0, on_time: 0, late_done: 0, compliance: null, goal: null, goal_attained: null, target: 0.95, target_w: 0 });
 /** Meta mensal do contrato (rules.monthly_target, padrão 95%). */
 export const targetOf = (c: { rules: { monthly_target?: number } } | undefined) => (c?.rules.monthly_target ?? 95) / 100;
 const finish = (t: Totals, fallback = 0.95) => {
@@ -142,7 +143,7 @@ function closingView(d: MockDb, me: DbUser, p: PreviewDb, contractId: number, mo
   const name = (id: number) => d.users.find((u) => u.id === id)?.name ?? "—";
   return {
     id: row?.id ?? null, contract_id: contractId, month, status: closed ? "closed" : "open", ended,
-    totals: closed ? { ...row!.totals, target: row!.totals.target ?? targetOf(c) } : computeStats(d, p, { from, to, contractIds: new Set([contractId]) }, now).totals,
+    totals: closed ? { ...row!.totals, goal: null, goal_attained: null, target: row!.totals.target ?? targetOf(c) } : computeStats(d, p, { from, to, contractIds: new Set([contractId]) }, now).totals,
     closed_at: closed ? row!.closed_at : undefined, closed_by: closed ? { id: row!.closed_by, name: name(row!.closed_by) } : undefined,
     reopenings: (row?.reopenings ?? []).map((r) => ({ at: r.at, by: { id: r.by, name: name(r.by) }, reason: r.reason })),
     can: { close: canManage && !closed && ended, reopen: me.role === "admin" && closed },

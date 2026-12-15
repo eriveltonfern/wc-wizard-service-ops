@@ -44,6 +44,7 @@ export type ContractRules = {
   default_cleanings_per_day: number;
   default_weekdays: number[]; // 1 = segunda ... 7 = domingo
   shifts: Shift[];
+  monthly_goal: number | null;
   monthly_target: number; // % de 1 a 100
   cleaning_access: CleaningAccess;
 };
@@ -197,6 +198,7 @@ export type CancelEffect = { kind: "pending" | "not_done"; task_date: ISODate } 
 export type StatTotals = {
   expected: number; done: number; not_done: number; pending: number; late_pending: number; cancelled: number;
   extras: number; on_time: number; late_done: number; compliance: number | null;
+  goal: number | null; goal_attained: number | null;
   /** Meta do contrato (0–1). Com vários contratos: média ponderada pelo previsto. */
   target: number;
 };
