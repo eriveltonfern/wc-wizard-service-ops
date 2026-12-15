@@ -101,7 +101,7 @@ export type UserHistory = { events: AuditEvent[]; memberships: Membership[] };
 // ---------- Protótipo (docs/api-contrato-proposta.md) ----------
 export type TaskStatus = "pending" | "done" | "not_done" | "cancelled";
 export type Task = {
-  id: string; date: ISODate; shift: Shift; shift_ends_at: string; status: TaskStatus; late: boolean;
+  id: string; date: ISODate; shift: Shift; shift_end: Shift; shift_ends_at: string; status: TaskStatus; late: boolean;
   bathroom: { id: number; name: string }; location?: string | undefined;
   contract: { id: number; code: string; name: string };
   done_at?: string | undefined; cleaning_id?: number | undefined;
@@ -211,7 +211,7 @@ export type Stats = {
 };
 export type StatsFilter = { from?: ISODate | undefined; to?: ISODate | undefined; month?: string | undefined; company_id?: number | undefined; contract_id?: number | undefined; bathroom_id?: number | undefined; user_id?: number | undefined };
 export type PendingTask = {
-  id: string; date: ISODate; shift: Shift; shift_ends_at: string; kind: "pending" | "late" | "not_done"; overdue_since: string | null;
+  id: string; date: ISODate; shift: Shift; shift_end: Shift; shift_ends_at: string; kind: "pending" | "late" | "not_done"; overdue_since: string | null;
   bathroom: { id: number; name: string }; location?: string | undefined; contract: Ref;
 };
 export type HistorySituation = "on_time" | "late" | "extra" | "cancelled";

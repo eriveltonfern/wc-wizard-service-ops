@@ -3,7 +3,7 @@ import { CloudOff, FlaskConical } from "lucide-react";
 import { Pill } from "@/components/ui-kit";
 import { setSimulatedOffline, useOutbox } from "@/lib/outbox";
 import { USE_MOCKS } from "@/lib/api";
-import type { Cleaning, Task } from "@/lib/types";
+import type { Cleaning, Shift, Task } from "@/lib/types";
 
 /** Faixa âmbar das telas que usam rotas ainda não ligadas ao servidor. */
 export function PreviewBanner() {
@@ -59,6 +59,13 @@ export function TaskPill({ task }: { task: Task }) {
 }
 
 export const shiftTaskLabel: Record<string, string> = { manha: "Tarefa da manhã", tarde: "Tarefa da tarde", noite: "Tarefa da noite" };
+
+const windowShiftLabel: Record<Shift, string> = { manha: "Manhã", tarde: "Tarde", noite: "Noite" };
+export function shiftWindowLabel(shift: Shift, shift_end: Shift) {
+  if (shift === shift_end) return windowShiftLabel[shift];
+  if (shift === "manha" && shift_end === "noite") return "Dia todo";
+  return `${windowShiftLabel[shift]} a ${windowShiftLabel[shift_end].toLowerCase()}`;
+}
 
 export function CleaningPills({ c }: { c: Cleaning }) {
   return (

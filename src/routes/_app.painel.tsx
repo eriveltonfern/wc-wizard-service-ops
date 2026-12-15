@@ -3,12 +3,12 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQueries, useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { meQuery } from "@/lib/auth";
 import { CheckCircle2 } from "lucide-react";
-import { getContractActivation, getStats, listBathrooms, listCompanies, listContracts, listRatings, listTickets } from "@/lib/endpoints";
-import type { ActivationMissing } from "@/lib/types";
+import { getContractActivation, getStats, listBathrooms, listCompanies, listContracts, listPendingTasks, listRatings, listTickets } from "@/lib/endpoints";
+import type { ActivationMissing, Cleaning } from "@/lib/types";
 import { PageHeader, PageHelp } from "@/components/layout/PageHeader";
 import { AttentionList, AttentionRow, DataCard, ErrorState, KpiCard, KpiGrid, Pill, SkeletonBlock } from "@/components/ui-kit";
-import { PreviewBanner } from "@/components/field/kit";
-import { GoalPills, complianceTone, metGoal, pct } from "@/components/reports/kit";
+import { PreviewBanner, shiftWindowLabel } from "@/components/field/kit";
+import { complianceTone, metGoal, pct } from "@/components/reports/kit";
 import { RATING_PROBLEM_LABEL, todayIso } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { isModuleOn } from "@/lib/modules";
@@ -39,11 +39,19 @@ const missingPill: Partial<Record<ActivationMissing, string>> = {
   company: "empresa inativa",
 };
 
+function reviewDetail(c: Cleaning) {
+  const reasons = [
+    ...(c.marks.includes("out_of_shift") ? ["Feita depois do prazo do turno"] : []),
+    ...(c.marks.includes("offline") ? ["Registrada sem internet e enviada depois"] : []),
+  ];
+  return [...reasons, timeLine(c), c.user.name].join(" · ");
+}
+
 function PainelPage() {
   const { data: me } = useSuspenseQuery(meQuery);
   const isAdmin = me.role === "admin";
   const readOnly = me.role === "fiscal";
-  const [cat, setCat] = useState<"" | "chamados" | "conferir" | "avaliacoes" | "empresas" | "banheiros" | "contratos">("");
+  const [cat, setCat] = useState<"" | "chamados" | "conferir" | "avaliacoes" | "empresas" | "atrasadas" | "contratos">("");
   const [period, setPeriod] = useState<"hoje" | "mes">("mes");
   const today = todayIso();
   const filter = period === "hoje" ? { from: today, to: today } : { month: today.slice(0, 7) };
@@ -57,6 +65,8 @@ function PainelPage() {
   const active = useQuery({ queryKey: ["bathrooms", "active-count"], queryFn: () => listBathrooms({ status: "active" }) });
   const urgent = useQuery({ queryKey: ["tickets", "urgent"], queryFn: () => listTickets({ status: "active", priority: "urgente" }), enabled: isModuleOn("chamados") });
   const urgentRows = urgent.data ?? [];
+  const pendingToday = useQuery({ queryKey: ["pending-tasks", "painel", today], queryFn: () => listPendingTasks(), enabled: limpeza });
+  const lateRows = (pendingToday.data ?? []).filter((t) => t.kind === "late" && t.date === today);
   const qc = useQueryClient();
   const [openCleaning, setOpenCleaning] = useState<number | null>(null);
   const review = useQuery({ queryKey: ["review", "painel"], queryFn: () => listReview(), enabled: !readOnly && isModuleOn("conferencia") });
@@ -83,7 +93,7 @@ function PainelPage() {
   const below = (stats.data?.by_bathroom ?? []).filter((b) => b.expected > 0 && !metGoal(b.compliance, b.target));
   const num = (loading: boolean, error: boolean, v: ReactNode) => (loading ? "…" : error ? "—" : v ?? "—");
   const LIMIT = 8;
-  type Cat = "chamados" | "conferir" | "avaliacoes" | "empresas" | "banheiros" | "contratos";
+  type Cat = "chamados" | "conferir" | "avaliacoes" | "empresas" | "atrasadas" | "contratos";
   type Row = { key: string; cat: Cat; node: ReactNode };
   const rows: Row[] = [
     ...urgentRows.map((tk) => ({ key: `tk-${tk.id}`, cat: "chamados" as Cat, node: (
@@ -92,7 +102,7 @@ function PainelPage() {
         pills={<><Pill tone="danger">Urgente</Pill><Pill tone={tk.status === "open" ? "info" : "warning"}>{tk.status === "open" ? "Aberto" : "Em andamento"}</Pill></>} />) })),
     ...reviewRows.map((c) => ({ key: `rv-${c.id}`, cat: "conferir" as Cat, node: (
       <AttentionRow key={`rv-${c.id}`} onClick={() => setOpenCleaning(c.id)} name={`Conferir limpeza · ${c.bathroom.name} · ${all.find((k) => k.id === c.contract.id)?.company.name ?? c.contract.code}`}
-        detail={`${timeLine(c)} · ${c.user.name}`} pills={<MarkPills c={c} />} />) })),
+        detail={reviewDetail(c)} pills={<MarkPills c={c} />} />) })),
     ...badRatings.map((r) => ({ key: `r-${r.id}`, cat: "avaliacoes" as Cat, node: (
       <AttentionRow key={`r-${r.id}`} to="/avaliacoes" search={{ dias: 7, banheiro: r.bathroom.id }} name={`Avaliação ruim · ${r.bathroom.name}`}
         detail={`${r.problems.map((p) => RATING_PROBLEM_LABEL[p]).join(", ") || "Sem problema marcado"}${r.comment ? ` · “${r.comment}”` : ""} · ${r.company.name}`}
@@ -100,17 +110,17 @@ function PainelPage() {
     ...noFiscal.map((co) => ({ key: `co-${co.id}`, cat: "empresas" as Cat, node: (
       <AttentionRow key={`co-${co.id}`} to="/empresas/$id" params={{ id: String(co.id) }} name={co.name}
         detail={`Empresa · ${co.contracts_count} contrato${co.contracts_count === 1 ? "" : "s"}`} pills={<Pill tone="danger">Sem fiscal</Pill>} />) })),
-    ...below.map((b) => ({ key: `b-${b.bathroom.id}`, cat: "banheiros" as Cat, node: (
-      <AttentionRow key={`b-${b.bathroom.id}`} to="/banheiros/$id" params={{ id: String(b.bathroom.id) }} name={b.bathroom.name}
-        detail={`${b.location ? `${b.location} · ` : ""}${b.company.name} · ${b.contract.code}`}
-        progress={{ value: (b.compliance ?? 0) * 100, tone: complianceTone(b.compliance, b.target) }} pills={<GoalPills t={b} />} />) })),
+    ...lateRows.map((t) => ({ key: `late-${t.id}`, cat: "atrasadas" as Cat, node: (
+      <AttentionRow key={`late-${t.id}`} {...(readOnly ? {} : { to: "/pendencias" })} name={`Limpeza atrasada · ${t.bathroom.name}`}
+        detail={`${shiftWindowLabel(t.shift, t.shift_end)} · prazo era ${t.shift_ends_at} · ${t.contract.code}`}
+        pills={<Pill tone="danger">Atrasada</Pill>} />) })),
     ...drafts.map((c, i) => ({ key: `c-${c.id}`, cat: "contratos" as Cat, node: (
       <AttentionRow key={c.id} to="/contratos/$id" params={{ id: String(c.id) }} name={c.name} detail={`${c.code} · ${c.company.name}`}
         pills={<><Pill tone="info">Rascunho</Pill>{activations[i]?.data?.missing.map((m) => missingPill[m] && <Pill key={m} tone="warning">{missingPill[m]}</Pill>)}</>} />) })),
     ...suspended.map((c) => ({ key: `s-${c.id}`, cat: "contratos" as Cat, node: (
       <AttentionRow key={c.id} to="/contratos/$id" params={{ id: String(c.id) }} name={c.name} detail={`${c.code} · ${c.company.name}`} pills={<Pill tone="warning">Suspenso</Pill>} />) })),
   ];
-  const cats = ([["chamados", "Chamados urgentes"], ["conferir", "Conferir"], ["avaliacoes", "Avaliações ruins"], ["empresas", "Empresas"], ["banheiros", "Banheiros"], ["contratos", "Contratos"]] as const)
+  const cats = ([["chamados", "Chamados urgentes"], ["conferir", "Conferir"], ["avaliacoes", "Avaliações ruins"], ["empresas", "Empresas"], ["atrasadas", "Atrasadas"], ["contratos", "Contratos"]] as const)
     .map(([k, label]) => ({ k, label, n: rows.filter((r) => r.cat === k).length })).filter((c) => c.n > 0);
   const shown = cat ? rows.filter((r) => r.cat === cat) : rows;
   const periodLabel = period === "hoje" ? "de hoje" : "do mês";
@@ -128,7 +138,7 @@ function PainelPage() {
       <PageHelp>
         {readOnly ? "Os números mostram o cumprimento dos contratos que você acompanha. É só para leitura." : "Os números do topo mostram o cumprimento das limpezas."}{" "}
         Cumprimento = limpezas feitas ÷ limpezas previstas. Limpezas extras aparecem à parte e não entram no percentual. Use "Hoje" ou "Este mês" para trocar o período.
-        Em "Precisa de atenção" ficam os chamados urgentes, as limpezas marcadas para conferir, as avaliações com nota 1–2 das últimas 24 horas, as empresas sem fiscal, os banheiros abaixo da meta do contrato e os contratos parados.
+        Em "Precisa de atenção" ficam só coisas de agora: limpezas atrasadas de hoje, chamados urgentes, limpezas marcadas para conferir (com o motivo), avaliações com nota 1–2 das últimas 24 horas, empresas sem fiscal e contratos parados. Números do mês ficam nos cartões do topo e em Relatórios.
       </PageHelp>
       <div className="flex flex-wrap items-end justify-between gap-3">
         <PageHeader title={readOnly ? "Painel do contrato" : "Painel"} subtitle="O que precisa da sua atenção agora." />
@@ -172,8 +182,8 @@ function PainelPage() {
               ))}
             </div>
           )}
-          {stats.isLoading || contracts.isLoading ? <SkeletonBlock label="Carregando…" />
-            : stats.isError || contracts.isError ? <ErrorState message="Não foi possível carregar o painel." onRetry={() => { void stats.refetch(); void contracts.refetch(); }} />
+          {stats.isLoading || contracts.isLoading || pendingToday.isLoading ? <SkeletonBlock label="Carregando…" />
+            : stats.isError || contracts.isError || pendingToday.isError ? <ErrorState message="Não foi possível carregar o painel." onRetry={() => { void stats.refetch(); void contracts.refetch(); void pendingToday.refetch(); }} />
             : (
               <AttentionList title="Precisa de atenção" count={shown.length}
                 empty={<p className="flex items-center justify-center gap-2 text-sm font-semibold text-success"><CheckCircle2 className="h-5 w-5" />Tudo em dia.</p>}

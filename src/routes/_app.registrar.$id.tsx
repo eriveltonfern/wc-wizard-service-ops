@@ -11,7 +11,7 @@ import type { ChecklistAnswer, Cleaning, CleaningForm, PhotoRule, Task } from "@
 import { cn } from "@/lib/utils";
 import { PageHelp } from "@/components/layout/PageHeader";
 import { ErrorState, Pill, SkeletonBlock } from "@/components/ui-kit";
-import { PreviewBanner, SimOfflineToggle, fmtTime, shiftTaskLabel } from "@/components/field/kit";
+import { PreviewBanner, SimOfflineToggle, fmtTime, shiftTaskLabel, shiftWindowLabel } from "@/components/field/kit";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
@@ -173,7 +173,10 @@ function Wizard({ form }: { form: CleaningForm }) {
         </div>
       </div>
       <p className="text-sm text-muted-foreground">
-        {form.pending_task ? <>Vale para a <strong className="text-ink">{shiftTaskLabel[form.pending_task.shift]?.replace("Tarefa", "tarefa")}</strong> (até {form.pending_task.shift_ends_at}).</> : "Não há limpeza pendente agora: será registrada como limpeza extra."}
+        {form.pending_task ? shiftWindowLabel(form.pending_task.shift, form.pending_task.shift_end) === "Dia todo"
+          ? <>Vale para a <strong className="text-ink">limpeza do dia</strong> (até {form.pending_task.shift_ends_at}).</>
+          : <>Vale para a <strong className="text-ink">limpeza de {shiftWindowLabel(form.pending_task.shift, form.pending_task.shift_end).toLowerCase()}</strong> (até {form.pending_task.shift_ends_at}).</>
+          : "Não há limpeza pendente agora: será registrada como limpeza extra."}
       </p>
 
       <h1 className="text-2xl font-extrabold tracking-tight text-ink">{titles[current]}</h1>

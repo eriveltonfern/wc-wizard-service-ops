@@ -177,7 +177,7 @@ export function handleReports(method: string, path: string, q: URLSearchParams, 
         const end = shiftWindow(date, t.shift)[1];
         const kind = now >= dayClose(date) ? "not_done" : now >= end ? "late" : "pending";
         rows.push({
-          id: t.id, date, shift: t.shift, shift_ends_at: SHIFT_END_LABEL[t.shift], kind, overdue_since: kind === "pending" ? null : end.toISOString(),
+          id: t.id, date, shift: t.shift, shift_end: t.shift, shift_ends_at: SHIFT_END_LABEL[t.shift], kind, overdue_since: kind === "pending" ? null : end.toISOString(),
           bathroom: { id: t.bathroom.id, name: t.bathroom.name }, location: d.locations.find((l) => l.id === t.bathroom.location_id)?.name,
           contract: { id: t.contract.id, code: t.contract.code, name: t.contract.name },
         });

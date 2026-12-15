@@ -6,7 +6,7 @@ import { fmtDate, shiftLabel } from "@/lib/format";
 import type { PendingTask } from "@/lib/types";
 import { PageHeader, PageHelp } from "@/components/layout/PageHeader";
 import { DataCard, EmptyState, ErrorState, KpiCard, KpiGrid, Pill, SkeletonBlock } from "@/components/ui-kit";
-import { PreviewBanner } from "@/components/field/kit";
+import { PreviewBanner, shiftWindowLabel } from "@/components/field/kit";
 import { NativeSelect } from "@/components/contracts/kit";
 import { fmtAgo } from "@/components/tickets/kit";
 import { cn } from "@/lib/utils";
@@ -112,7 +112,7 @@ function PendenciasPage() {
                   <ul className="space-y-1.5 sm:text-right">
                     {list.map((t) => (
                       <li key={t.id} className="flex flex-wrap items-center gap-2 text-sm sm:justify-end">
-                        <span className="text-muted-foreground tabular-nums">{fmtDate(t.date)} · {shiftLabel[t.shift]}</span>
+                        <span className="text-muted-foreground tabular-nums">{fmtDate(t.date)} · {shiftWindowLabel(t.shift, t.shift_end)}</span>
                         <KindPill t={t} />
                       </li>
                     ))}

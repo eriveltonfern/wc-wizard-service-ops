@@ -41,7 +41,7 @@ function taskView(d: MockDb, t: RawTask, cleanings: PvCleaning[], cancelled: str
   const status = done ? "done" : cancelled.includes(t.id) || interdicted(d, t.bathroom.id, t.date) ? "cancelled" : now >= dayClose(t.date) ? "not_done" : "pending";
   const loc = d.locations.find((l) => l.id === t.bathroom.location_id)?.name;
   return {
-    id: t.id, date: t.date, shift: t.shift, shift_ends_at: SHIFT_END_LABEL[t.shift], status,
+    id: t.id, date: t.date, shift: t.shift, shift_end: t.shift, shift_ends_at: SHIFT_END_LABEL[t.shift], status,
     late: status === "pending" && now >= end,
     bathroom: { id: t.bathroom.id, name: t.bathroom.name }, location: loc,
     contract: { id: t.contract.id, code: t.contract.code, name: t.contract.name },

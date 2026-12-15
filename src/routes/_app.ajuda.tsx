@@ -19,7 +19,7 @@ export const Route = createFileRoute("/_app/ajuda")({
 });
 
 const about: Record<string, string> = {
-  "/painel": "Resumo do dia e o que precisa de atenção.",
+  "/painel": "Em 'Precisa de atenção' ficam só coisas de agora: limpezas atrasadas de hoje, chamados urgentes, limpezas marcadas para conferir (com o motivo), avaliações com nota 1–2 das últimas 24 horas, empresas sem fiscal e contratos parados. Números do mês ficam nos cartões do topo e em Relatórios.",
   "/contratos": "Contratos, com banheiros, equipes e regras.",
   "/banheiros": "Busca de qualquer banheiro e seu QR.",
   "/empresas": "Empresas contratantes e seus fiscais.",
@@ -53,6 +53,7 @@ function AjudaPage() {
           <li>As fotos das limpezas e dos chamados ficam guardadas por 60 dias. Depois disso só a imagem é apagada; a limpeza, o checklist, quem fez e a hora continuam no histórico. Fotos de uma limpeza feita hoje ficam disponíveis até {until}.</li>
           <li>O QR da etiqueta serve só para os usuários avaliarem o banheiro. A limpeza escolhe o banheiro pela lista do dia ou pela busca.</li>
           <li>Cada contrato tem a sua meta de cumprimento do mês (padrão 95%).</li>
+          <li>Se o contrato tem menos limpezas por dia do que turnos marcados, cada limpeza vale por vários turnos seguidos. Ex.: 1 limpeza por dia com manhã, tarde e noite = pode limpar a qualquer hora do dia, sem "fora do turno".</li>
         </ul>
       </DataCard>
     </div>

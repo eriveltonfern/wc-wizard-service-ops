@@ -7,3 +7,10 @@
 - [x] Trocar a legenda por “previstas feitas ÷ previstas · meta X”, sem mudar cálculos.
 - [x] Verificar tipos.
 - [x] Gerar e conferir pacote Hostinger com todos os módulos.
+
+# Turnos seguidos e atenção imediata
+- [x] Exibir o intervalo de turnos nas tarefas e no registro da limpeza.
+- [x] Trocar banheiros abaixo da meta por limpezas atrasadas de hoje no Painel e explicar as conferências.
+- [x] Atualizar os textos de ajuda.
+- [x] Verificar tipos e testes vitest.
+- [x] Gerar e conferir o pacote Hostinger com o comando atual.

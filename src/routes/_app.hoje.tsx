@@ -2,11 +2,11 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { CheckCircle2, Clock, MapPin } from "lucide-react";
 import { getMyToday } from "@/lib/endpoints";
-import { fmtDate, shiftLabel } from "@/lib/format";
+import { fmtDate } from "@/lib/format";
 import type { Task } from "@/lib/types";
 import { PageHelp } from "@/components/layout/PageHeader";
 import { DataCard, EmptyState, ErrorState, SkeletonBlock } from "@/components/ui-kit";
-import { PreviewBanner, SimOfflineToggle, TaskPill } from "@/components/field/kit";
+import { PreviewBanner, SimOfflineToggle, TaskPill, shiftWindowLabel } from "@/components/field/kit";
 import { Button } from "@/components/ui/button";
 
 export const todayQuery = { queryKey: ["field", "today"], queryFn: getMyToday };
@@ -74,7 +74,7 @@ function TodayPage() {
             {byShift.length === 0 ? (
               <EmptyState title="Nenhuma limpeza planejada para hoje." description="Você não tem banheiros no plano de hoje." />
             ) : byShift.map(([s, list]) => (
-              <DataCard key={s} title={shiftLabel[s]} actions={<span className="text-sm text-muted-foreground tabular-nums">{list.filter((x) => x.status === "done").length}/{list.length}</span>}>
+              <DataCard key={s} title={shiftWindowLabel(list[0]!.shift, list[0]!.shift_end)} actions={<span className="text-sm text-muted-foreground tabular-nums">{list.filter((x) => x.status === "done").length}/{list.length}</span>}>
                 <ul className="divide-y">
                   {list.map((task) => <TaskRow key={task.id} task={task} />)}
                 </ul>
@@ -94,7 +94,7 @@ function NextCard({ task }: { task: Task }) {
       <h2 className="mt-1 text-xl font-extrabold text-ink">{task.bathroom.name}</h2>
       {task.location && <p className="mt-1 flex items-center gap-1.5 text-sm text-muted-foreground"><MapPin className="h-4 w-4" />{task.location}</p>}
       <p className="mt-1 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
-        <Clock className="h-4 w-4" />{shiftLabel[task.shift]} · até {task.shift_ends_at}
+        <Clock className="h-4 w-4" />{shiftWindowLabel(task.shift, task.shift_end)} · até {task.shift_ends_at}
         {task.late && <TaskPill task={task} />}
       </p>
       <Button asChild className="mt-4 h-12 w-full text-base">
