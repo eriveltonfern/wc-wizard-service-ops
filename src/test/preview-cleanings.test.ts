@@ -1,5 +1,6 @@
 import { expect, it } from "vitest";
 import { handleMock, resetMockDb } from "@/mocks";
+import { shiftAt } from "@/mocks/preview/preview-data";
 
 const r = (m: string, p: string, b: unknown = null, id = 4) => handleMock(m, p, b, `mock-token-${id}`) as any;
 const photo = (n: number) => new Blob([new Uint8Array(n)], { type: "image/jpeg" });
@@ -46,6 +47,13 @@ it("limpeza sem tarefa pendente vira extra e não entra no percentual", () => {
   const before = r("GET", "/me/today").body.data.summary;
   r("POST", "/cleanings", form(base()));
   expect(r("GET", "/me/today").body.data.summary).toEqual(before);
+});
+
+it("done_shift identifica o período pelo horário em que a limpeza foi feita", () => {
+  resetMockDb();
+  const rows = r("GET", "/me/cleanings").body.data;
+  expect(rows.length).toBeGreaterThan(0);
+  for (const c of rows) expect(c.done_shift).toBe(shiftAt(new Date(c.client_finished_at)));
 });
 
 it("enviada da fila sem internet recebe a marca e só quem é da equipe de limpeza registra", () => {

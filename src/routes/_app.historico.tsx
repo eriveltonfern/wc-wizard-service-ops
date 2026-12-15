@@ -8,7 +8,7 @@ import { cn } from "@/lib/utils";
 import { PageHeader, PageHelp } from "@/components/layout/PageHeader";
 import { DataCard, EmptyState, ErrorState, KpiCard, KpiGrid, Pill, SkeletonBlock } from "@/components/ui-kit";
 import { PreviewBanner, fmtTime, isoDay } from "@/components/field/kit";
-import { CleaningDetail, DeadlinePill, MarkPills } from "@/components/field/CleaningDetail";
+import { CleaningDetail, DeadlinePill, MarkPills, doneShiftLabel } from "@/components/field/CleaningDetail";
 import { NativeSelect } from "@/components/contracts/kit";
 import { fmtDateTime } from "@/components/tickets/kit";
 import { pct } from "@/components/reports/kit";
@@ -65,6 +65,12 @@ function HistoricoPage() {
       <PageHelp>
         Em "Limpezas", escolha o período e combine empresa, contrato, banheiro, funcionário e situação — os filtros ficam no endereço da página.
         Os números são os mesmos do Painel e dos Relatórios; "Ver relatório" abre a análise com os mesmos filtros. Clique numa limpeza para ver fotos e checklist. Em "Alterações" aparece quem mudou o quê nos cadastros (contratos, banheiros, equipes, pessoas e empresas).
+        <div className="mt-2 space-y-1">
+          <p>No prazo = limpeza feita no dia, em qualquer horário.</p>
+          <p>Não feita = o dia passou sem nenhuma limpeza naquele banheiro. A limpeza do dia seguinte não compensa a do dia anterior.</p>
+          <p>A partir da 2ª limpeza no mesmo dia, conta como Extra.</p>
+          <p>O turno mostra só em que período a limpeza foi feita.</p>
+        </div>
       </PageHelp>
       <div className="flex flex-wrap items-end justify-between gap-3">
         <PageHeader title="Histórico" subtitle="Limpezas feitas e alterações nos cadastros." />
@@ -129,6 +135,7 @@ function CleaningsTab({ search, set }: { search: Search; set: (p: Partial<Search
                         </span>
                         <span className="flex flex-wrap gap-1.5">
                           <MarkPills c={c} hideOutOfShift />
+                          <Pill tone="neutral">{doneShiftLabel[c.done_shift]}</Pill>
                           <DeadlinePill c={c} />
                           {c.status === "cancelled" && <Pill tone="neutral">Cancelada</Pill>}
                         </span>

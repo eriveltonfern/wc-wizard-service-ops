@@ -50,6 +50,10 @@ function AjudaPage() {
       </DataCard>
       <DataCard title="Regras do sistema">
         <ul className="list-disc space-y-1.5 py-3 pl-9 pr-4 text-sm text-ink">
+          <li>No prazo = limpeza feita no dia, em qualquer horário.</li>
+          <li>Não feita = o dia passou sem nenhuma limpeza naquele banheiro. A limpeza do dia seguinte não compensa a do dia anterior.</li>
+          <li>A partir da 2ª limpeza no mesmo dia, conta como Extra.</li>
+          <li>O turno mostra só em que período a limpeza foi feita.</li>
           <li>As fotos das limpezas e dos chamados ficam guardadas por 60 dias. Depois disso só a imagem é apagada; a limpeza, o checklist, quem fez e a hora continuam no histórico. Fotos de uma limpeza feita hoje ficam disponíveis até {until}.</li>
           <li>O QR da etiqueta serve só para os usuários avaliarem o banheiro. A limpeza escolhe o banheiro pela lista do dia ou pela busca.</li>
           <li>Cada contrato tem a sua meta de cumprimento do mês (padrão 95%).</li>

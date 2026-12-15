@@ -122,7 +122,7 @@ export type Cleaning = {
   contract: { id: number; code: string; name: string };
   user: { id: number; name: string };
   link: { kind: "task"; task_id: string; shift?: Shift | undefined } | { kind: "extra" };
-  registered_at: string; client_finished_at: string;
+  registered_at: string; client_finished_at: string; done_shift: Shift;
   marks: CleaningMark[]; status: "valid" | "cancelled"; cancel_reason?: string | undefined;
   photo_before_url?: string | undefined; photo_after_url?: string | undefined;
   /** Fotos guardadas por 60 dias: depois disso só a imagem é apagada. */

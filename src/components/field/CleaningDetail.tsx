@@ -22,6 +22,8 @@ export function MarkPills({ c, hideOutOfShift }: { c: Cleaning; hideOutOfShift?:
   );
 }
 
+export const doneShiftLabel: Record<Cleaning["done_shift"], string> = { manha: "Feita de manhã", tarde: "Feita à tarde", noite: "Feita à noite" };
+
 export function DeadlinePill({ c }: { c: Cleaning }) {
   if (c.status === "cancelled") return null;
   if (c.link.kind === "extra") return <Pill tone="neutral">Extra</Pill>;
@@ -71,7 +73,7 @@ export function CleaningDetail({ id, onClose, readOnly }: { id: number; onClose:
         <p className="text-sm tabular-nums text-muted-foreground">{timeLine(c)}</p>
         <div className="mt-2 flex flex-wrap gap-1.5">
           <MarkPills c={c} hideOutOfShift />
-          {c.link.kind === "task" && <Pill tone="neutral">{shiftTaskLabel[c.link.shift ?? ""] ?? "Tarefa do dia"}</Pill>}
+          <Pill tone="neutral">{doneShiftLabel[c.done_shift]}</Pill>
           <DeadlinePill c={c} />
           {c.status === "cancelled" && <Pill tone="danger">Cancelada{c.cancel_reason ? `: ${c.cancel_reason}` : ""}</Pill>}
         </div>

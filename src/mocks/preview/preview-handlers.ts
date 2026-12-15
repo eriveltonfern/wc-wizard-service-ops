@@ -74,6 +74,7 @@ export function cleaningView(d: MockDb, c: PvCleaning) {
     user: { id: c.user_id, name: u?.name ?? "—" },
     link: c.task_id ? { kind: "task", task_id: c.task_id, shift: shift ?? undefined } : { kind: "extra" },
     registered_at: c.registered_at, client_finished_at: c.client_finished_at,
+    done_shift: shiftAt(new Date(c.client_finished_at)),
     marks, status: c.status, cancel_reason: c.cancel_reason ?? undefined,
     photo_before_url: c.photo_before && !c.photo_deleted_at ? photoSvg("Foto antes") : undefined,
     photo_after_url: c.photo_after && !c.photo_deleted_at ? photoSvg("Foto depois") : undefined,

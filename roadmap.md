@@ -25,3 +25,9 @@
 - [x] Padronizar os selos No prazo, Atrasada e Extra na lista e no detalhe.
 - [x] Verificar tipos e testes vitest.
 - [x] Gerar e conferir o pacote Hostinger com o comando atual.
+
+# Período em que a limpeza foi feita
+- [x] Usar done_shift no detalhe e na lista do Histórico.
+- [x] Explicar a meta diária nas ajudas.
+- [x] Verificar tipos e testes vitest.
+- [x] Gerar e conferir o pacote Hostinger com o comando atual.
