@@ -50,15 +50,15 @@ function AjudaPage() {
       </DataCard>
       <DataCard title="Regras do sistema">
         <ul className="list-disc space-y-1.5 py-3 pl-9 pr-4 text-sm text-ink">
-          <li>% atingido = executadas ÷ meta. Extras aparecem à parte e não entram na meta.</li>
-          <li>A meta do mês pode ser digitada no contrato (Regras → Meta do mês). Se ficar em branco, o sistema calcula: banheiros × dias de limpeza × limpezas por dia.</li>
+          <li>Extras aparecem à parte e não entram na meta.</li>
+          <li>Meta diária: 1 limpeza por banheiro em cada dia de limpeza (dias da semana do contrato, sem feriados/folgas marcados). % da meta = executadas ÷ previstas até agora. Banheiros com falha = tiveram pelo menos 1 dia sem limpeza no período.</li>
           <li>No prazo = limpeza feita no dia, em qualquer horário.</li>
           <li>Não feita = o dia passou sem nenhuma limpeza naquele banheiro. A limpeza do dia seguinte não compensa a do dia anterior.</li>
           <li>A partir da 2ª limpeza no mesmo dia, conta como Extra.</li>
           <li>O turno mostra só em que período a limpeza foi feita.</li>
           <li>As fotos das limpezas e dos chamados ficam guardadas por 60 dias. Depois disso só a imagem é apagada; a limpeza, o checklist, quem fez e a hora continuam no histórico. Fotos de uma limpeza feita hoje ficam disponíveis até {until}.</li>
           <li>O QR da etiqueta serve só para os usuários avaliarem o banheiro. A limpeza escolhe o banheiro pela lista do dia ou pela busca.</li>
-          <li>Cada contrato tem o seu percentual mínimo para bater a meta (padrão 95%). Não é a quantidade de limpezas.</li>
+          <li>Cada contrato tem o seu percentual mínimo exigido (padrão 95%). Não é a quantidade de limpezas.</li>
           <li>Se o contrato tem menos limpezas por dia do que turnos marcados, cada limpeza vale por vários turnos seguidos. Ex.: 1 limpeza por dia com manhã, tarde e noite = pode limpar a qualquer hora do dia, sem "fora do turno".</li>
         </ul>
       </DataCard>

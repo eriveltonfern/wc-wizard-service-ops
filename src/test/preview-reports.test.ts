@@ -2,17 +2,21 @@ import { expect, it } from "vitest";
 import { handleMock, resetMockDb } from "@/mocks";
 import { goalSummary, realizedSummary } from "@/lib/format";
 
-it("meta digitada usa quantidade e percentual enviados pela API", () => {
+it("meta diária ignora quantidade mensal e usa expected/compliance da API", () => {
   const t = Object.freeze({ goal: 66, goal_attained: 0.5, expected: 90, compliance: 0.2 });
-  expect(goalSummary(t)).toEqual({ value: 66, attained: 0.5 });
+  expect(goalSummary(t)).toEqual({ value: 90, attained: 0.2 });
 });
 
-it("sem meta digitada mantém meta e percentual automáticos", () => {
+it("campos mensais nulos mantêm expected/compliance", () => {
   expect(goalSummary({ goal: null, goal_attained: null, expected: 90, compliance: 0.2 })).toEqual({ value: 90, attained: 0.2 });
 });
 
-it("meta digitada sem percentual não recalcula o indicador na interface", () => {
-  expect(goalSummary({ goal: 66, goal_attained: null, expected: 90, compliance: 0.2 })).toEqual({ value: 66, attained: null });
+it("percentual mensal nulo não substitui compliance", () => {
+  expect(goalSummary({ goal: 66, goal_attained: null, expected: 90, compliance: 0.2 })).toEqual({ value: 90, attained: 0.2 });
+});
+
+it("meta diária sem previstas preserva percentual nulo da API", () => {
+  expect(goalSummary({ goal: 66, goal_attained: 0.5, expected: 0, compliance: null })).toEqual({ value: 0, attained: null });
 });
 
 it("Realizadas inclui uma prevista e uma extra, sem alterar os totais previstos", () => {

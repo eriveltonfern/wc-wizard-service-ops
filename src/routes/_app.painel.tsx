@@ -8,7 +8,7 @@ import type { ActivationMissing, Cleaning } from "@/lib/types";
 import { PageHeader, PageHelp } from "@/components/layout/PageHeader";
 import { AttentionList, AttentionRow, DataCard, ErrorState, KpiCard, KpiGrid, Pill, SkeletonBlock } from "@/components/ui-kit";
 import { PreviewBanner, shiftWindowLabel } from "@/components/field/kit";
-import { complianceTone, metGoal, pct } from "@/components/reports/kit";
+import { complianceTone, pct } from "@/components/reports/kit";
 import { RATING_PROBLEM_LABEL, goalSummary, todayIso } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { isModuleOn } from "@/lib/modules";
@@ -21,9 +21,9 @@ export const Route = createFileRoute("/_app/painel")({
   head: () => ({
     meta: [
       { title: "Painel · WCCheck 2.0" },
-      { name: "description", content: "Cumprimento das limpezas, pendências, banheiros abaixo da meta e o que precisa de atenção agora." },
+      { name: "description", content: "Cumprimento das limpezas, pendências, banheiros com falha e o que precisa de atenção agora." },
       { property: "og:title", content: "Painel · WCCheck 2.0" },
-      { property: "og:description", content: "Cumprimento das limpezas, pendências, banheiros abaixo da meta e o que precisa de atenção agora." },
+      { property: "og:description", content: "Cumprimento das limpezas, pendências, banheiros com falha e o que precisa de atenção agora." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],
@@ -91,7 +91,7 @@ function PainelPage() {
   const t = stats.data?.totals;
   const attained = t ? goalSummary(t).attained : null;
   const td = todayStats.data?.totals;
-  const below = (stats.data?.by_bathroom ?? []).filter((b) => b.expected > 0 && !metGoal(b.compliance, b.target));
+  const failures = (stats.data?.by_bathroom ?? []).filter((b) => b.not_done > 0);
   const num = (loading: boolean, error: boolean, v: ReactNode) => (loading ? "…" : error ? "—" : v ?? "—");
   const LIMIT = 8;
   type Cat = "chamados" | "conferir" | "avaliacoes" | "empresas" | "atrasadas" | "contratos";
@@ -124,7 +124,7 @@ function PainelPage() {
   const cats = ([["chamados", "Chamados urgentes"], ["conferir", "Conferir"], ["avaliacoes", "Avaliações ruins"], ["empresas", "Empresas"], ["atrasadas", "Atrasadas"], ["contratos", "Contratos"]] as const)
     .map(([k, label]) => ({ k, label, n: rows.filter((r) => r.cat === k).length })).filter((c) => c.n > 0);
   const shown = cat ? rows.filter((r) => r.cat === cat) : rows;
-  const periodLabel = period === "hoje" ? "de hoje" : "do mês";
+  const periodLabel = period === "hoje" ? "hoje" : "até agora";
 
   return (
     <div className="space-y-6">
@@ -138,8 +138,8 @@ function PainelPage() {
       </Sheet>
       <PageHelp>
         {readOnly ? "Os números mostram a meta atingida dos contratos que você acompanha. É só para leitura." : "Os números do topo mostram a meta atingida das limpezas."}{" "}
-        % atingido = executadas ÷ meta. Extras aparecem à parte e não entram na meta. Use "Hoje" ou "Este mês" para trocar o período.
-        A meta do mês pode ser digitada no contrato (Regras → Meta do mês). Se ficar em branco, o sistema calcula: banheiros × dias de limpeza × limpezas por dia.
+        Extras aparecem à parte e não entram na meta. Use "Hoje" ou "Este mês" para trocar o período.
+        Meta diária: 1 limpeza por banheiro em cada dia de limpeza (dias da semana do contrato, sem feriados/folgas marcados). % da meta = executadas ÷ previstas até agora. Banheiros com falha = tiveram pelo menos 1 dia sem limpeza no período.
         Em "Precisa de atenção" ficam só coisas de agora: limpezas atrasadas de hoje, chamados urgentes, limpezas marcadas para conferir (com o motivo), avaliações com nota 1–2 das últimas 24 horas, empresas sem fiscal e contratos parados. Números do mês ficam nos cartões do topo e em Relatórios.
       </PageHelp>
       <div className="flex flex-wrap items-end justify-between gap-3">
@@ -154,12 +154,12 @@ function PainelPage() {
 
       {numeros ? (
       <KpiGrid>
-        <KpiCard label="Meta atingida" tone={complianceTone(attained, t?.target)} value={num(stats.isLoading, stats.isError, pct(attained))}
-          caption={t ? t.goal != null ? `${t.done} de ${t.goal} limpezas (meta do mês)` : `${t.done} de ${t.expected} limpezas da meta ${periodLabel}` : " "} />
+        <KpiCard label="% da meta" tone={complianceTone(attained, t?.target)} value={num(stats.isLoading, stats.isError, pct(attained))}
+          caption={t ? `${t.done} de ${t.expected} limpezas previstas ${periodLabel}` : " "} />
         <KpiCard label="Limpezas pendentes" tone={td?.late_pending ? "warning" : "info"} value={num(todayStats.isLoading, todayStats.isError, td?.pending)}
           caption={td ? `hoje · ${td.late_pending} atrasada${td.late_pending === 1 ? "" : "s"}` : " "} {...(readOnly || !limpeza ? {} : { to: "/pendencias" })} />
-        <KpiCard label="Abaixo da meta" tone={below.length ? "danger" : "success"} value={num(stats.isLoading, stats.isError, below.length)}
-          caption={`banheiros abaixo da meta do contrato ${periodLabel}`} />
+        <KpiCard label="Banheiros com falha" tone={failures.length ? "danger" : "success"} value={num(stats.isLoading, stats.isError, failures.length)}
+          caption={`tiveram pelo menos 1 dia sem limpeza ${period === "hoje" ? "hoje" : "no mês"}`} />
         <KpiCard label="Banheiros ativos" tone="neutral" value={num(active.isLoading, active.isError, active.data?.total)} caption="no seu escopo" to="/banheiros" />
       </KpiGrid>
       ) : (
@@ -197,12 +197,12 @@ function PainelPage() {
 
         {numeros && <div>
           {stats.isLoading ? <SkeletonBlock rows={4} /> : stats.data && (
-            <DataCard title="Meta atingida por contrato" actions={<span className="text-sm text-muted-foreground">{period === "hoje" ? "Hoje" : "Este mês"}</span>}>
+            <DataCard title="% da meta por contrato" actions={<span className="text-sm text-muted-foreground">{period === "hoje" ? "Hoje" : "Este mês"}</span>}>
               {stats.data.by_contract.length === 0 ? <p className="px-4 py-8 text-center text-sm text-muted-foreground">Nenhum contrato ativo com limpezas no período.</p> : (
                 <ul className="divide-y">
                   {[...stats.data.by_contract].sort((a, b) => (goalSummary(a).attained ?? 1) - (goalSummary(b).attained ?? 1)).map((c) => (
                     <AttentionRow key={c.contract.id} to="/contratos/$id" params={{ id: String(c.contract.id) }} name={c.contract.name}
-                      detail={`${c.contract.code} · ${c.done} de ${goalSummary(c).value}${c.goal != null ? " limpezas (meta do mês)" : ""}${c.extras ? ` · ${c.extras} extra${c.extras === 1 ? "" : "s"}` : ""}`}
+                      detail={`${c.contract.code} · ${c.done} de ${goalSummary(c).value}${c.extras ? ` · ${c.extras} extra${c.extras === 1 ? "" : "s"}` : ""}`}
                       progress={{ value: (goalSummary(c).attained ?? 0) * 100, tone: complianceTone(goalSummary(c).attained, c.target) }}
                       pills={<Pill tone={complianceTone(goalSummary(c).attained, c.target)}>{pct(goalSummary(c).attained)}</Pill>} />
                   ))}

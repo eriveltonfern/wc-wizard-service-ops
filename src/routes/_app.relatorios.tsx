@@ -57,6 +57,7 @@ function RelatoriosPage() {
           1) Escolha o período e, se quiser, a empresa, o contrato, o banheiro ou o funcionário — os filtros se combinam. 2) Escolha a visão nas abas.
           Clique numa linha para aprofundar: a empresa vira filtro, depois o contrato, depois o banheiro. "Ver no histórico" abre as limpezas com os mesmos filtros.
           Os números são os mesmos do Painel e do Histórico.
+          Meta diária: 1 limpeza por banheiro em cada dia de limpeza (dias da semana do contrato, sem feriados/folgas marcados). % da meta = executadas ÷ previstas até agora. Banheiros com falha = tiveram pelo menos 1 dia sem limpeza no período.
         </PageHelp>
       </div>
       <div className="flex flex-wrap items-end justify-between gap-3">
