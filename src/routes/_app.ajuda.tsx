@@ -50,6 +50,7 @@ function AjudaPage() {
       </DataCard>
       <DataCard title="Regras do sistema">
         <ul className="list-disc space-y-1.5 py-3 pl-9 pr-4 text-sm text-ink">
+          <li>% atingido = executadas ÷ meta. Extras aparecem à parte e não entram na meta.</li>
           <li>No prazo = limpeza feita no dia, em qualquer horário.</li>
           <li>Não feita = o dia passou sem nenhuma limpeza naquele banheiro. A limpeza do dia seguinte não compensa a do dia anterior.</li>
           <li>A partir da 2ª limpeza no mesmo dia, conta como Extra.</li>

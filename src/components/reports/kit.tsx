@@ -35,10 +35,10 @@ export function ComplianceKpis({ t }: { t: StatTotals }) {
   const realized = realizedSummary(t);
   return (
     <KpiGrid>
-      <KpiCard label="Cumprimento" tone={complianceTone(t.compliance, t.target)} value={pct(t.compliance)} caption={`previstas feitas ÷ previstas · meta ${pct(t.target)}`} />
-      <KpiCard label="Realizadas" tone="info" value={realized.value} caption={realized.caption} />
+      <KpiCard label="% atingido" tone={complianceTone(t.compliance, t.target)} value={pct(t.compliance)} caption={`executadas ÷ meta · meta do contrato ${pct(t.target)}`} />
+      <KpiCard label="Executadas" tone="info" value={realized.value} caption={realized.caption} />
       <KpiCard label="Não feitas" tone={t.not_done ? "danger" : "success"} value={t.not_done} caption="o dia passou sem limpeza" />
-      <KpiCard label="Extras" tone="neutral" value={t.extras} caption="não entram no %" />
+      <KpiCard label="Extras (fora da meta)" tone="neutral" value={t.extras} caption="não entram na meta" />
     </KpiGrid>
   );
 }
@@ -77,8 +77,8 @@ function ClosingCard({ c, onChange }: { c: Closing; onChange: () => void }) {
         </div>
       }>
       <dl className="grid grid-cols-2 gap-4 p-4 text-sm sm:grid-cols-5">
-        {[["Cumprimento", pct(t.compliance)], ["Previstas", t.expected], ["Realizadas", realized.value], ["Não feitas", t.not_done], ["Extras (fora do %)", t.extras]].map(([k, v]) => (
-          <div key={k as string}><dt className="text-xs font-semibold uppercase text-muted-foreground">{k}</dt><dd className="text-xl font-extrabold tabular-nums text-ink">{v}</dd>{k === "Realizadas" && <p className="text-xs text-muted-foreground">{realized.caption}</p>}</div>
+        {[["% atingido", pct(t.compliance)], ["Meta", t.expected], ["Executadas", realized.value], ["Não feitas", t.not_done], ["Extras (fora da meta)", t.extras]].map(([k, v]) => (
+          <div key={k as string}><dt className="text-xs font-semibold uppercase text-muted-foreground">{k}</dt><dd className="text-xl font-extrabold tabular-nums text-ink">{v}</dd>{k === "Executadas" && <p className="text-xs text-muted-foreground">{realized.caption}</p>}</div>
         ))}
       </dl>
       {!c.ended && c.status === "open" && <p className="border-t px-4 py-2 text-xs text-muted-foreground">O mês ainda não terminou. Os números mudam até o último dia.</p>}

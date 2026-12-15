@@ -136,8 +136,8 @@ function PainelPage() {
         </SheetContent>
       </Sheet>
       <PageHelp>
-        {readOnly ? "Os números mostram o cumprimento dos contratos que você acompanha. É só para leitura." : "Os números do topo mostram o cumprimento das limpezas."}{" "}
-        Cumprimento = limpezas feitas ÷ limpezas previstas. Limpezas extras aparecem à parte e não entram no percentual. Use "Hoje" ou "Este mês" para trocar o período.
+        {readOnly ? "Os números mostram a meta atingida dos contratos que você acompanha. É só para leitura." : "Os números do topo mostram a meta atingida das limpezas."}{" "}
+        % atingido = executadas ÷ meta. Extras aparecem à parte e não entram na meta. Use "Hoje" ou "Este mês" para trocar o período.
         Em "Precisa de atenção" ficam só coisas de agora: limpezas atrasadas de hoje, chamados urgentes, limpezas marcadas para conferir (com o motivo), avaliações com nota 1–2 das últimas 24 horas, empresas sem fiscal e contratos parados. Números do mês ficam nos cartões do topo e em Relatórios.
       </PageHelp>
       <div className="flex flex-wrap items-end justify-between gap-3">
@@ -152,7 +152,7 @@ function PainelPage() {
 
       {numeros ? (
       <KpiGrid>
-        <KpiCard label="Cumprimento geral" tone={complianceTone(t?.compliance, t?.target)} value={num(stats.isLoading, stats.isError, pct(t?.compliance))}
+        <KpiCard label="Meta atingida" tone={complianceTone(t?.compliance, t?.target)} value={num(stats.isLoading, stats.isError, pct(t?.compliance))}
           caption={t ? `${t.done} de ${t.expected} limpezas da meta ${periodLabel}` : " "} />
         <KpiCard label="Limpezas pendentes" tone={td?.late_pending ? "warning" : "info"} value={num(todayStats.isLoading, todayStats.isError, td?.pending)}
           caption={td ? `hoje · ${td.late_pending} atrasada${td.late_pending === 1 ? "" : "s"}` : " "} {...(readOnly || !limpeza ? {} : { to: "/pendencias" })} />
@@ -195,7 +195,7 @@ function PainelPage() {
 
         {numeros && <div>
           {stats.isLoading ? <SkeletonBlock rows={4} /> : stats.data && (
-            <DataCard title="Cumprimento por contrato" actions={<span className="text-sm text-muted-foreground">{period === "hoje" ? "Hoje" : "Este mês"}</span>}>
+            <DataCard title="Meta atingida por contrato" actions={<span className="text-sm text-muted-foreground">{period === "hoje" ? "Hoje" : "Este mês"}</span>}>
               {stats.data.by_contract.length === 0 ? <p className="px-4 py-8 text-center text-sm text-muted-foreground">Nenhum contrato ativo com limpezas no período.</p> : (
                 <ul className="divide-y">
                   {[...stats.data.by_contract].sort((a, b) => (a.compliance ?? 1) - (b.compliance ?? 1)).map((c) => (

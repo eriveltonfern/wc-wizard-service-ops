@@ -31,3 +31,8 @@
 - [x] Explicar a meta diária nas ajudas.
 - [x] Verificar tipos e testes vitest.
 - [x] Gerar e conferir o pacote Hostinger com o comando atual.
+
+# Indicadores de meta
+- [x] Ajustar cartões e textos do Histórico, Painel, Relatórios e Ajuda, sem alterar API.
+- [x] Verificar tipos e testes vitest.
+- [x] Regenerar e validar pacote Hostinger com o comando do BUILD.txt.

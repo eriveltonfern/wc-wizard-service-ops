@@ -2,7 +2,7 @@ import { Link, createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { BarChart3, History, X } from "lucide-react";
 import { listAudit, listCleaningHistory } from "@/lib/endpoints";
-import { fmtDate, realizedSummary } from "@/lib/format";
+import { fmtDate } from "@/lib/format";
 import type { HistorySituation } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { PageHeader, PageHelp } from "@/components/layout/PageHeader";
@@ -11,7 +11,7 @@ import { PreviewBanner, fmtTime, isoDay } from "@/components/field/kit";
 import { CleaningDetail, DeadlinePill, MarkPills, doneShiftLabel } from "@/components/field/CleaningDetail";
 import { NativeSelect } from "@/components/contracts/kit";
 import { fmtDateTime } from "@/components/tickets/kit";
-import { pct } from "@/components/reports/kit";
+import { complianceTone, pct } from "@/components/reports/kit";
 import { Button } from "@/components/ui/button";
 import { FilterBar, type FilterSearch, filterKeys, parseFilters, toStatsFilter } from "@/components/reports/filters";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
@@ -66,6 +66,7 @@ function HistoricoPage() {
         Em "Limpezas", escolha o período e combine empresa, contrato, banheiro, funcionário e situação — os filtros ficam no endereço da página.
         Os números são os mesmos do Painel e dos Relatórios; "Ver relatório" abre a análise com os mesmos filtros. Clique numa limpeza para ver fotos e checklist. Em "Alterações" aparece quem mudou o quê nos cadastros (contratos, banheiros, equipes, pessoas e empresas).
         <div className="mt-2 space-y-1">
+          <p>% atingido = executadas ÷ meta. Extras aparecem à parte e não entram na meta.</p>
           <p>No prazo = limpeza feita no dia, em qualquer horário.</p>
           <p>Não feita = o dia passou sem nenhuma limpeza naquele banheiro. A limpeza do dia seguinte não compensa a do dia anterior.</p>
           <p>A partir da 2ª limpeza no mesmo dia, conta como Extra.</p>
@@ -91,7 +92,7 @@ function CleaningsTab({ search, set }: { search: Search; set: (p: Partial<Search
   const params = { ...f, situation: search.situacao };
   const q = useQuery({ queryKey: ["history", params], queryFn: () => listCleaningHistory(params) });
   const t = q.data?.totals;
-  const realized = t ? realizedSummary(t) : undefined;
+  const attained = t?.expected ? t.done / t.expected : null;
   const n = (v: React.ReactNode) => (q.isPending ? "…" : q.isError ? "—" : v);
   const days = new Map<string, NonNullable<typeof q.data>["rows"]>();
   for (const c of q.data?.rows ?? []) { const k = isoDay(c.client_finished_at); days.set(k, [...(days.get(k) ?? []), c]); }
@@ -112,9 +113,9 @@ function CleaningsTab({ search, set }: { search: Search; set: (p: Partial<Search
         )} />
       {(search.pessoa || search.situacao) && <p className="text-xs text-muted-foreground">Os números do topo seguem período, empresa, contrato e banheiro; funcionário e situação filtram a lista.</p>}
       <KpiGrid>
-        <KpiCard label="Realizadas" tone="info" value={n(realized?.value)} caption={realized?.caption ?? " "} />
-        <KpiCard label="% no prazo" tone="success" value={n(t && t.done ? pct(t.on_time / t.done) : "—")} caption="feitas dentro do turno" />
-        <KpiCard label="Atrasadas" tone="warning" value={n(t?.late_done)} caption="feitas depois do turno" />
+        <KpiCard label="Meta" tone="info" value={n(t?.expected)} caption="limpezas previstas no período" />
+        <KpiCard label="Executadas" tone="info" value={n(t?.done)} caption={t?.extras ? `+ ${t.extras} extra${t.extras === 1 ? "" : "s"} (fora da meta)` : "limpezas que contam para a meta"} />
+        <KpiCard label="% atingido" tone={complianceTone(attained, t?.target)} value={n(pct(attained))} caption={t ? `${t.done} de ${t.expected}` : " "} />
         <KpiCard label="Não feitas" tone="danger" value={n(t?.not_done)} caption="o dia passou sem limpeza" />
       </KpiGrid>
       {q.isPending ? <SkeletonBlock rows={6} /> : q.isError ? <ErrorState message={q.error.message || "Não foi possível carregar o histórico."} onRetry={() => void q.refetch()} />

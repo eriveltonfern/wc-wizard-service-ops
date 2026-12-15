@@ -99,13 +99,13 @@ function RelatoriosPage() {
             <DataCard title="Limpezas por dia">
               <div className="h-64 p-4">
                 <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={q.data.by_day.map((d) => ({ dia: fmtShort(d.date), Feitas: d.done, "Não feitas": d.not_done, Extras: d.extras }))}>
+                  <BarChart data={q.data.by_day.map((d) => ({ dia: fmtShort(d.date), Executadas: d.done, "Não feitas": d.not_done, Extras: d.extras }))}>
                     <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
                     <XAxis dataKey="dia" tick={{ fontSize: 11, fill: "var(--muted-foreground)" }} />
                     <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: "var(--muted-foreground)" }} />
                     <Tooltip />
                     <Legend wrapperStyle={{ fontSize: 12 }} />
-                    <Bar dataKey="Feitas" stackId="a" fill="var(--success)" />
+                    <Bar dataKey="Executadas" stackId="a" fill="var(--success)" />
                     <Bar dataKey="Não feitas" stackId="a" fill="var(--danger)" />
                     <Bar dataKey="Extras" fill="var(--neutral)" />
                   </BarChart>
@@ -208,7 +208,7 @@ function SortTable({ title, rows, searchable, historySearch }: { title: string; 
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead className="bg-secondary/60 text-left text-xs text-muted-foreground">
-              <tr><Th k="name">Nome</Th><Th k="expected" right>Previstas</Th><Th k="done" right>Feitas</Th><Th k="not_done" right>Não feitas</Th><Th k="extras" right>Extras</Th><Th k="compliance" right>Cumprimento</Th><th className="w-10 print:hidden" /></tr>
+              <tr><Th k="name">Nome</Th><Th k="expected" right>Meta</Th><Th k="done" right>Executadas</Th><Th k="not_done" right>Não feitas</Th><Th k="extras" right>Extras (fora da meta)</Th><Th k="compliance" right>% atingido</Th><th className="w-10 print:hidden" /></tr>
             </thead>
             <tbody className="divide-y">
               {list.map((r) => (
@@ -229,7 +229,7 @@ function SortTable({ title, rows, searchable, historySearch }: { title: string; 
           </table>
         </div>
       )}
-      <p className="border-t px-4 py-2 text-xs text-muted-foreground">Meta de cada contrato (aba Regras). Extras não entram no cumprimento. {searchable ? "Clique no banheiro para ver as limpezas dele." : "Clique na linha para aprofundar."}</p>
+      <p className="border-t px-4 py-2 text-xs text-muted-foreground">Meta de cada contrato (aba Regras). Extras não entram na meta. {searchable ? "Clique no banheiro para ver as limpezas dele." : "Clique na linha para aprofundar."}</p>
     </DataCard>
   );
 }
