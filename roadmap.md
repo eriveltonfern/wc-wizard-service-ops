@@ -20,3 +20,8 @@
 - [x] Atualizar pendências e números após adicionar.
 - [x] Verificar tipos e testes vitest.
 - [x] Gerar e conferir o pacote Hostinger com o comando atual.
+
+# Prazo no Histórico
+- [x] Padronizar os selos No prazo, Atrasada e Extra na lista e no detalhe.
+- [x] Verificar tipos e testes vitest.
+- [x] Gerar e conferir o pacote Hostinger com o comando atual.

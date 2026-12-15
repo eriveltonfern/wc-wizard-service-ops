@@ -8,7 +8,7 @@ import { cn } from "@/lib/utils";
 import { PageHeader, PageHelp } from "@/components/layout/PageHeader";
 import { DataCard, EmptyState, ErrorState, KpiCard, KpiGrid, Pill, SkeletonBlock } from "@/components/ui-kit";
 import { PreviewBanner, fmtTime, isoDay } from "@/components/field/kit";
-import { CleaningDetail, MarkPills } from "@/components/field/CleaningDetail";
+import { CleaningDetail, DeadlinePill, MarkPills } from "@/components/field/CleaningDetail";
 import { NativeSelect } from "@/components/contracts/kit";
 import { fmtDateTime } from "@/components/tickets/kit";
 import { pct } from "@/components/reports/kit";
@@ -128,9 +128,9 @@ function CleaningsTab({ search, set }: { search: Search; set: (p: Partial<Search
                           <span className="font-bold text-ink">{c.bathroom.name}</span><span className="text-muted-foreground"> · {c.contract.code} · {c.user.name}</span>
                         </span>
                         <span className="flex flex-wrap gap-1.5">
-                          <MarkPills c={c} />
-                          {c.status === "cancelled" ? <Pill tone="neutral">Cancelada</Pill> : c.link.kind === "extra" ? <Pill tone="info">Extra</Pill>
-                            : c.marks.includes("out_of_shift") ? null : <Pill tone="success">No prazo</Pill>}
+                          <MarkPills c={c} hideOutOfShift />
+                          <DeadlinePill c={c} />
+                          {c.status === "cancelled" && <Pill tone="neutral">Cancelada</Pill>}
                         </span>
                       </button>
                     </li>

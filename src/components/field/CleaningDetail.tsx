@@ -13,13 +13,20 @@ import { PendingButton, ReasonDialog, useAction } from "@/components/contracts/k
 import { fmtDateTime } from "@/components/tickets/kit";
 import { Button } from "@/components/ui/button";
 
-export function MarkPills({ c }: { c: Cleaning }) {
+export function MarkPills({ c, hideOutOfShift }: { c: Cleaning; hideOutOfShift?: boolean }) {
   return (
     <>
       {c.marks.includes("offline") && <Pill tone="warning">Enviado sem internet</Pill>}
-      {c.marks.includes("out_of_shift") && <Pill tone="warning">Fora do turno</Pill>}
+      {!hideOutOfShift && c.marks.includes("out_of_shift") && <Pill tone="warning">Atrasada</Pill>}
     </>
   );
+}
+
+export function DeadlinePill({ c }: { c: Cleaning }) {
+  if (c.status === "cancelled") return null;
+  if (c.link.kind === "extra") return <Pill tone="neutral">Extra</Pill>;
+  if (c.marks.includes("out_of_shift")) return <Pill tone="warning">Atrasada</Pill>;
+  return <Pill tone="success">No prazo</Pill>;
 }
 export const dayOf = (iso: string) => { const d = new Date(iso); return fmtDate(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`); };
 export function timeLine(c: Cleaning) {
@@ -63,8 +70,9 @@ export function CleaningDetail({ id, onClose, readOnly }: { id: number; onClose:
         <p className="text-sm text-muted-foreground">{c.location ? `${c.location} · ` : ""}{c.user.name}</p>
         <p className="text-sm tabular-nums text-muted-foreground">{timeLine(c)}</p>
         <div className="mt-2 flex flex-wrap gap-1.5">
-          <MarkPills c={c} />
-          {c.link.kind === "extra" ? <Pill tone="info">Extra</Pill> : <Pill tone="neutral">{shiftTaskLabel[c.link.shift ?? ""] ?? "Tarefa do dia"}</Pill>}
+          <MarkPills c={c} hideOutOfShift />
+          {c.link.kind === "task" && <Pill tone="neutral">{shiftTaskLabel[c.link.shift ?? ""] ?? "Tarefa do dia"}</Pill>}
+          <DeadlinePill c={c} />
           {c.status === "cancelled" && <Pill tone="danger">Cancelada{c.cancel_reason ? `: ${c.cancel_reason}` : ""}</Pill>}
         </div>
       </div>
