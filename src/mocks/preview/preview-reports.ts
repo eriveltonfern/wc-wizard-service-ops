@@ -132,7 +132,7 @@ function period(q: URLSearchParams, now: Date): { from: string; to: string } | R
   return { from, to };
 }
 
-// ---------- Metas por banheiro (/goals): versão simples para o protótipo ----------
+// ---------- Limpezas por banheiro (/goals): versão simples para o protótipo ----------
 const hm = (isoStr: string) => { const t = new Date(isoStr); return `${String(t.getHours()).padStart(2, "0")}:${String(t.getMinutes()).padStart(2, "0")}`; };
 /**
  * Meta inicial = meta digitada no banheiro ou 1 por dia de limpeza do período · Meta ajustada = inicial − dias inativos
@@ -170,14 +170,22 @@ export function computeGoals(d: MockDb, me: DbUser, q: URLSearchParams, now = ne
       .sort((x, y) => x.client_finished_at.localeCompare(y.client_finished_at));
     const cleaning_dates = list.map(cleaningDate);
     const done = list.length;
+    const counts_by_day: Record<string, number> = {};
+    for (const x of cleaning_dates) counts_by_day[x] = (counts_by_day[x] ?? 0) + 1;
+    const missed_dates = days.filter((x) => x < today && !offDays.has(x) && !cleaning_dates.includes(x));
+    const activeToday = b.status === "active" && !offDays.has(today) && !interdicted(d, b.id, today);
+    // Hoje vale mesmo quando o período pedido não inclui hoje.
+    const expected_today = activeToday && plan.weekdays.includes(weekday(today)) && c.status === "active" && c.starts_on <= today && (!c.ends_on || c.ends_on >= today)
+      && !(p.days_off ?? []).some((o) => o.contract_id === c.id && o.date === today);
+    const done_today = p.cleanings.filter((x) => x.bathroom_id === b.id && cleaningDate(x) === today && (cs === "all" || x.status === cs) && (!uid || x.user_id === uid)).length;
     const total = d.checklist.filter((i) => i.contract_id === c.id && i.active).length;
     return {
       bathroom: { id: b.id, name: b.name, location: d.locations.find((l) => l.id === b.location_id)?.name ?? null },
       company: { id: co?.id ?? 0, name: co?.name ?? "" }, contract: { id: c.id, code: c.code, name: c.name },
-      state_today: b.status === "active" && !offDays.has(today) && !interdicted(d, b.id, today) ? "active" : "inactive",
+      state_today: activeToday ? "active" : "inactive",
       goal_source: typed ? "typed" : "calculated", cleanings_per_day: plan.per_day,
       initial_goal, inactive_days: inactive_dates.length, inactive_dates, adjusted_goal, done, cleaning_dates,
-      missed_dates: days.filter((x) => x < today && !offDays.has(x) && !cleaning_dates.includes(x)),
+      missed_dates, counts_by_day, planned_dates: days, days_cleaned: Object.keys(counts_by_day).length, days_missed: missed_dates.length, expected_today, done_today,
       pending: Math.max(0, adjusted_goal - done), attainment: adjusted_goal ? done / adjusted_goal : null,
       status: !adjusted_goal ? "no_goal" : done >= adjusted_goal ? "met" : to < today ? "not_met" : "in_progress",
       ...(detail ? { cleanings: list.map((x) => ({
@@ -196,6 +204,11 @@ export function computeGoals(d: MockDb, me: DbUser, q: URLSearchParams, now = ne
       initial_goal: sum("initial_goal"), inactive_days: sum("inactive_days"), adjusted_goal: adjusted, done: sum("done"), pending: sum("pending"),
       met: bathrooms.filter((b) => b.status === "met").length, below: bathrooms.filter((b) => b.status === "in_progress" || b.status === "not_met").length,
       attainment: adjusted ? sum("done") / adjusted : null,
+      today: {
+        required: bathrooms.filter((b) => b.expected_today).length, cleaned: bathrooms.filter((b) => b.expected_today && b.done_today > 0).length,
+        not_cleaned: bathrooms.filter((b) => b.expected_today && b.done_today === 0).length, cleanings: bathrooms.reduce((n, b) => n + b.done_today, 0),
+      },
+      days_missed: bathrooms.reduce((n, b) => n + b.days_missed, 0), bathrooms_with_missed: bathrooms.filter((b) => b.days_missed > 0).length,
     },
     bathrooms,
   };
@@ -236,12 +249,11 @@ export function handleReports(method: string, path: string, q: URLSearchParams, 
     const g = computeGoals(d, me, q, now);
     if ("status" in g) return g as Res;
     if (path === "/goals") return ok(g);
-    // No protótipo a planilha sai em CSV; a API real devolve .xlsx.
+    // No protótipo a planilha sai em CSV (só o resumo); a API real devolve .xlsx com 3 abas: Resumo, Por dia e Detalhamento.
     const cell = (v: unknown) => `"${String(v ?? "").replace(/"/g, '""')}"`;
-    const lines = [["Banheiro", "Local", "Contrato", "Meta inicial", "Dias inativos", "Meta ajustada", "Realizadas", "Pendentes", "%", "Situação"],
-      ...g.bathrooms.map((b) => [b.bathroom.name, b.bathroom.location ?? "", b.contract.code, b.initial_goal, b.inactive_days, b.adjusted_goal, b.done, b.pending,
-        b.attainment === null ? "" : Math.round(b.attainment * 1000) / 10, b.status])];
-    return ok({ filename: `metas-por-banheiro-${g.period.from}-a-${g.period.to}.csv`, content: lines.map((l) => l.map(cell).join(";")).join("\r\n") });
+    const lines = [["Banheiro", "Local", "Contrato", "Limpezas realizadas", "Dias com limpeza", "Dias sem limpeza", "Dias inativos"],
+      ...g.bathrooms.map((b) => [b.bathroom.name, b.bathroom.location ?? "", b.contract.code, b.done, b.days_cleaned, b.days_missed, b.inactive_days])];
+    return ok({ filename: `limpezas-por-banheiro-${g.period.from}-a-${g.period.to}.csv`, content: lines.map((l) => l.map(cell).join(";")).join("\r\n") });
   }
 
   if (method === "GET" && path === "/pending-tasks") {

@@ -253,7 +253,7 @@ export type RatingSummary = {
 };
 export type RatingList = { rows: Rating[]; summary: RatingSummary };
 
-// ---------- Metas por banheiro (GET /goals) ----------
+// ---------- Limpezas por banheiro (GET /goals) ----------
 export type GoalStatus = "met" | "in_progress" | "not_met" | "no_goal";
 export type GoalCleaning = {
   id: number; date: ISODate; started_time: string | null; finished_time: string | null;
@@ -263,14 +263,29 @@ export type GoalCleaning = {
 export type GoalBathroom = {
   bathroom: { id: number; name: string; location?: string | null | undefined };
   company: { id: number; name: string }; contract: { id: number; code: string; name: string };
-  state_today: "active" | "inactive"; goal_source: "typed" | "calculated"; cleanings_per_day: number;
-  initial_goal: number; inactive_days: number; inactive_dates: { date: ISODate; reason: string }[]; adjusted_goal: number;
-  done: number; cleaning_dates: ISODate[]; missed_dates: ISODate[]; pending: number; attainment: number | null; status: GoalStatus;
+  state_today: "active" | "inactive"; cleanings_per_day: number;
+  inactive_days: number; inactive_dates: { date: ISODate; reason: string }[];
+  /** Todas as limpezas do período (3 no mesmo dia = 3). */
+  done: number; cleaning_dates: ISODate[]; missed_dates: ISODate[];
+  /** Quantidade de limpezas em cada dia que teve limpeza. */
+  counts_by_day: Record<ISODate, number>;
+  /** Dias de limpeza do período (dias da semana do contrato). */
+  planned_dates: ISODate[];
+  days_cleaned: number; days_missed: number; expected_today: boolean; done_today: number;
   cleanings?: GoalCleaning[] | undefined;
+  // Legado (meta por banheiro): a API ainda pode mandar, as telas não usam.
+  goal_source?: "typed" | "calculated" | undefined; initial_goal?: number | undefined; adjusted_goal?: number | undefined;
+  pending?: number | undefined; attainment?: number | null | undefined; status?: GoalStatus | undefined;
 };
 export type GoalsSummary = {
-  bathrooms: number; active_today: number; inactive_today: number; initial_goal: number; inactive_days: number; adjusted_goal: number;
-  done: number; pending: number; met: number; below: number; attainment: number | null;
+  bathrooms: number; active_today: number; inactive_today: number; inactive_days: number; done: number;
+  /** Hoje: banheiros que precisam de limpeza, quantos já foram limpos, quantos faltam e o total de limpezas. */
+  today: { required: number; cleaned: number; not_cleaned: number; cleanings: number };
+  /** Soma dos dias em que um banheiro ficou sem limpeza. */
+  days_missed: number; bathrooms_with_missed: number;
+  // Legado (meta por banheiro): a API ainda pode mandar, as telas não usam.
+  initial_goal?: number | undefined; adjusted_goal?: number | undefined; pending?: number | undefined;
+  met?: number | undefined; below?: number | undefined; attainment?: number | null | undefined;
 };
 export type Goals = { period: { from: ISODate; to: ISODate; today: ISODate; ended: boolean }; summary: GoalsSummary; bathrooms: GoalBathroom[] };
 export type GoalsFilter = {

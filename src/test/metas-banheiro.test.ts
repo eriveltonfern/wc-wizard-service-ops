@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 import { handleMock, resetMockDb } from "@/mocks";
 import { filenameFromDisposition } from "@/lib/api";
-import { toGoalsFilter } from "@/components/reports/GoalsTab";
+import { dayCell, daysBetween, parseGoalsSearch, toGoalsFilter } from "@/components/reports/GoalsTab";
 
 const r = (m: string, p: string, b: unknown = null, id = 1) => handleMock(m, p, b, `mock-token-${id}`) as any;
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
@@ -70,5 +70,72 @@ it("filtros da tela viram o filtro do servidor: sem datas = mês atual inteiro",
 it("nome da planilha vem do cabeçalho do servidor", () => {
   expect(filenameFromDisposition('attachment; filename="metas-2026-12.xlsx"', "x.xlsx")).toBe("metas-2026-12.xlsx");
   expect(filenameFromDisposition("attachment; filename*=UTF-8''metas%20dezembro.xlsx", "x.xlsx")).toBe("metas dezembro.xlsx");
-  expect(filenameFromDisposition(null, "metas-por-banheiro.xlsx")).toBe("metas-por-banheiro.xlsx");
+  expect(filenameFromDisposition(null, "limpezas-por-banheiro.xlsx")).toBe("limpezas-por-banheiro.xlsx");
+});
+
+// ---------- Acompanhamento operacional: sem meta e sem percentual ----------
+const post = (bathroom: number) => {
+  const f = new FormData();
+  f.set("bathroom_id", String(bathroom)); f.set("checklist", "[]"); f.set("photo_before", new Blob([new Uint8Array(1234)], { type: "image/jpeg" }));
+  f.set("client_finished_at", new Date().toISOString()); f.set("idempotency_key", crypto.randomUUID());
+  return r("POST", "/cleanings", f, 4);
+};
+
+it("todas as limpezas contam: 3 no mesmo dia = 3", () => {
+  resetMockDb();
+  const before = goalOf(1);
+  for (let i = 0; i < 3; i++) expect(post(1).status).toBe(201);
+  const after = goalOf(1);
+  expect(after.done).toBe(before.done + 3);
+  expect(after.done_today).toBe(before.done_today + 3);
+  expect(after.counts_by_day[today()]).toBe((before.counts_by_day[today()] ?? 0) + 3);
+  expect(after.days_cleaned - before.days_cleaned).toBeLessThanOrEqual(1);
+});
+
+it("dia sem limpeza = dia de limpeza que passou sem nenhuma limpeza; dia inativo não é falta", () => {
+  resetMockDb();
+  const g = r("GET", "/goals").body.data;
+  for (const b of g.bathrooms) {
+    expect(b.days_missed).toBe(b.missed_dates.length);
+    expect(b.days_cleaned).toBe(Object.keys(b.counts_by_day).length);
+    expect(Object.values(b.counts_by_day).reduce((n: number, v) => n + (v as number), 0)).toBe(b.done);
+    for (const d of b.missed_dates) {
+      expect(d < g.period.today).toBe(true);
+      expect(b.planned_dates).toContain(d);
+      expect(b.counts_by_day[d]).toBeUndefined();
+      expect(b.inactive_dates.some((x: any) => x.date === d)).toBe(false);
+    }
+  }
+  expect(g.summary.days_missed).toBe(g.bathrooms.reduce((n: number, b: any) => n + b.days_missed, 0));
+  expect(g.summary.bathrooms_with_missed).toBe(g.bathrooms.filter((b: any) => b.days_missed > 0).length);
+});
+
+it("hoje: obrigatórias = limpos + não limpos; banheiro inativo hoje não é obrigatório", () => {
+  resetMockDb();
+  const t = r("GET", `/goals?from=${today()}&to=${today()}`).body.data;
+  expect(t.summary.today.required).toBe(t.summary.today.cleaned + t.summary.today.not_cleaned);
+  expect(t.summary.today.required).toBe(t.bathrooms.filter((b: any) => b.expected_today).length);
+  expect(t.summary.today.cleanings).toBe(t.bathrooms.reduce((n: number, b: any) => n + b.done_today, 0));
+  expect(r("POST", "/bathrooms/1/status-periods", { starts_on: today(), ends_on: today(), reason: "Reforma" }).status).toBe(201);
+  expect(goalOf(1).expected_today).toBe(false);
+});
+
+it("grade por dia: quantidade, inat., 0 para dia sem limpeza e vazio para o resto", () => {
+  const b = { counts_by_day: { "2026-12-07": 2 }, inactive_dates: [{ date: "2026-12-08", reason: "Feriado" }], missed_dates: ["2026-12-09"] };
+  expect(dayCell(b, "2026-12-07")).toEqual({ text: "2", kind: "count" });
+  expect(dayCell(b, "2026-12-08")).toEqual({ text: "inat.", kind: "inactive" });
+  expect(dayCell(b, "2026-12-09")).toEqual({ text: "0", kind: "missed" });
+  expect(dayCell(b, "2026-12-10")).toEqual({ text: "", kind: "empty" });
+  expect(daysBetween("2026-12-30", "2027-01-02")).toEqual(["2026-12-30", "2026-12-31", "2027-01-01", "2027-01-02"]);
+  expect(parseGoalsSearch({ visao: "dia" }).visao).toBe("dia");
+  expect(parseGoalsSearch({ visao: "x" }).visao).toBeUndefined();
+});
+
+it("regras do contrato salvam sem meta e sem percentual", () => {
+  resetMockDb();
+  const before = r("GET", "/contracts/1").body.data.rules;
+  const { monthly_goal: _g, monthly_target: _t, ...rules } = before;
+  const res = r("PATCH", "/contracts/1", { ...rules, default_cleanings_per_day: 2 });
+  expect(res.status).toBe(200);
+  expect(res.body.data.rules.default_cleanings_per_day).toBe(2);
 });

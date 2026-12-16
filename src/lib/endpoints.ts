@@ -197,4 +197,4 @@ export const deleteDayOff = (id: number) => api.delete<void>(`/days-off/${id}`);
 // ---------- metas por banheiro ----------
 export const getGoals = (f?: import("./types").GoalsFilter) => api.get<import("./types").Goals>(`/goals${qs(f)}`);
 /** Planilha .xlsx com os mesmos filtros de getGoals. */
-export const exportGoals = (f?: import("./types").GoalsFilter) => api.download(`/goals/export${qs(f)}`, "metas-por-banheiro.xlsx");
+export const exportGoals = (f?: import("./types").GoalsFilter) => api.download(`/goals/export${qs(f)}`, "limpezas-por-banheiro.xlsx");

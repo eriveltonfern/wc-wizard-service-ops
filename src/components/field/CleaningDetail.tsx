@@ -26,7 +26,7 @@ export const doneShiftLabel: Record<Cleaning["done_shift"], string> = { manha: "
 
 export function DeadlinePill({ c }: { c: Cleaning }) {
   if (c.status === "cancelled") return null;
-  if (c.link.kind === "extra") return <Pill tone="neutral">Extra</Pill>;
+  if (c.link.kind === "extra") return <Pill tone="neutral">Adicional</Pill>;
   if (c.marks.includes("out_of_shift")) return <Pill tone="warning">Atrasada</Pill>;
   return <Pill tone="success">No prazo</Pill>;
 }

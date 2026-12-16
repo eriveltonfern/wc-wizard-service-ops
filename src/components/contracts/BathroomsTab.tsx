@@ -118,7 +118,6 @@ export function BathroomForm({ contract: c, bathroom: b, onClose }: { contract: 
     own: b ? hasOwnPlan(b) : false,
     cpd: String(b?.effective_plan.cleanings_per_day ?? c.rules.default_cleanings_per_day),
     weekdays: b?.effective_plan.weekdays ?? c.rules.default_weekdays,
-    goal: b?.monthly_goal != null ? String(b.monthly_goal) : "",
   });
   const [newLoc, setNewLoc] = useState<string | null>(null);
   const addLoc = useAction(() => createLocation(c.id, { name: newLoc ?? "" }),
@@ -127,7 +126,6 @@ export function BathroomForm({ contract: c, bathroom: b, onClose }: { contract: 
     const input = {
       name: f.name, kind: f.kind, floor: f.floor, notes: f.notes, location_id: f.location_id ? Number(f.location_id) : null,
       cleanings_per_day: f.own ? Number(f.cpd) : null, weekdays: f.own ? f.weekdays : null,
-      monthly_goal: f.goal.trim() ? Number(f.goal) : null,
     };
     return b ? updateBathroom(b.id, input) : createBathroom(c.id, input);
   }, { success: b ? "Banheiro atualizado." : "Banheiro cadastrado.", onSuccess: onClose });
@@ -168,9 +166,6 @@ export function BathroomForm({ contract: c, bathroom: b, onClose }: { contract: 
         <Field label="Andar (opcional)" id="b_floor" error={e["floor"]}><Input id="b_floor" className="h-11" value={f.floor} onChange={(ev) => setF({ ...f, floor: ev.target.value })} /></Field>
       </div>
       <Field label="Observações (opcional)" id="b_notes" error={e["notes"]}><Textarea id="b_notes" rows={2} value={f.notes} onChange={(ev) => setF({ ...f, notes: ev.target.value })} /></Field>
-      <Field label="Meta do mês (limpezas)" id="b_goal" error={e["monthly_goal"]} hint="Vazio = calculada: 1 por dia de limpeza do mês">
-        <Input id="b_goal" type="number" inputMode="numeric" min={1} className="h-11 w-40" value={f.goal} onChange={(ev) => setF({ ...f, goal: ev.target.value })} />
-      </Field>
       <div className="space-y-3 rounded-md border p-3">
         <div className="flex items-center gap-3">
           <Switch id="b_own" checked={f.own} onCheckedChange={(v) => setF({ ...f, own: v })} />

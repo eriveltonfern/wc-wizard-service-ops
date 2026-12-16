@@ -1,18 +1,10 @@
 import type { Bathroom, ContractStatus, StatTotals } from "./types";
 
-/** Usa somente as previstas e o percentual diário enviados pela API. */
-export function goalSummary(t: Pick<StatTotals, "goal" | "goal_attained" | "expected" | "compliance">) {
-  return { value: t.expected, attained: t.compliance };
-}
-
-/** Total exibido inclui extras; não altera os indicadores de cumprimento enviados pela API. */
-export function realizedSummary(t: Pick<StatTotals, "done" | "extras" | "expected">) {
-  const planned = (n: number) => `${n} ${n === 1 ? "prevista" : "previstas"}`;
+/** Limpezas realizadas = todas as limpezas (as adicionais do mesmo dia também contam). Só soma os totais enviados pela API. */
+export function realizedSummary(t: Pick<StatTotals, "done" | "extras">) {
   return {
     value: t.done + t.extras,
-    caption: t.extras > 0
-      ? `${planned(t.done)} + ${t.extras} ${t.extras === 1 ? "extra" : "extras"} · meta: ${planned(t.expected)}`
-      : `de ${t.expected} previstas`,
+    caption: t.extras > 0 ? `inclui ${t.extras} ${t.extras === 1 ? "adicional" : "adicionais"}` : "todas as limpezas contam",
   };
 }
 

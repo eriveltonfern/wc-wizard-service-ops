@@ -1,33 +1,15 @@
 import { expect, it } from "vitest";
 import { handleMock, resetMockDb } from "@/mocks";
-import { goalSummary, realizedSummary } from "@/lib/format";
+import { realizedSummary } from "@/lib/format";
 
-it("meta diária ignora quantidade mensal e usa expected/compliance da API", () => {
-  const t = Object.freeze({ goal: 66, goal_attained: 0.5, expected: 90, compliance: 0.2 });
-  expect(goalSummary(t)).toEqual({ value: 90, attained: 0.2 });
+it("Limpezas realizadas soma as adicionais às realizadas (todas contam)", () => {
+  const t = Object.freeze({ done: 1, extras: 2 });
+  expect(realizedSummary(t)).toEqual({ value: 3, caption: "inclui 2 adicionais" });
+  expect(realizedSummary({ done: 1, extras: 1 }).caption).toBe("inclui 1 adicional");
 });
 
-it("campos mensais nulos mantêm expected/compliance", () => {
-  expect(goalSummary({ goal: null, goal_attained: null, expected: 90, compliance: 0.2 })).toEqual({ value: 90, attained: 0.2 });
-});
-
-it("percentual mensal nulo não substitui compliance", () => {
-  expect(goalSummary({ goal: 66, goal_attained: null, expected: 90, compliance: 0.2 })).toEqual({ value: 90, attained: 0.2 });
-});
-
-it("meta diária sem previstas preserva percentual nulo da API", () => {
-  expect(goalSummary({ goal: 66, goal_attained: 0.5, expected: 0, compliance: null })).toEqual({ value: 0, attained: null });
-});
-
-it("Realizadas inclui uma prevista e uma extra, sem alterar os totais previstos", () => {
-  const t = Object.freeze({ done: 1, extras: 1, expected: 1 });
-  expect(realizedSummary(t).value).toBe(2);
-  expect(t.done).toBe(1);
-  expect(t.expected).toBe(1);
-});
-
-it("Realizadas sem extras mantém apenas as previstas feitas", () => {
-  expect(realizedSummary({ done: 1, extras: 0, expected: 1 }).value).toBe(1);
+it("Limpezas realizadas sem adicionais mostra só as realizadas", () => {
+  expect(realizedSummary({ done: 1, extras: 0 }).value).toBe(1);
 });
 
 const r = (m: string, p: string, b: unknown = null, id = 1) => handleMock(m, p, b, `mock-token-${id}`) as any;

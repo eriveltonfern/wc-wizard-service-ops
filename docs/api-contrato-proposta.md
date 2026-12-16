@@ -186,24 +186,24 @@ Adiciona à empresa uma pessoa que já está cadastrada com o perfil fiscal (só
 
 ---
 
-## Metas por banheiro (relatório de melhorias)
+## Limpezas por banheiro (acompanhamento operacional)
 
-Não existe mais aprovação posterior (Conferência): a limpeza vale assim que é registrada. As marcas (`offline`) são só informativas no detalhe.
+Sem meta mensal, sem percentual e sem "abaixo da meta / cumprida". Regra: é obrigatório pelo menos 1 limpeza por banheiro em cada dia de limpeza (dias da semana do contrato); todas as limpezas contam (3 no mesmo dia = 3). Dia sem limpeza = dia de limpeza que passou sem nenhuma limpeza no banheiro. Dias inativos (inativação, feriado, folga) não contam como falta.
+Não existe aprovação posterior (Conferência): a limpeza vale quando é enviada. As marcas (`offline`) são só informativas no detalhe.
 
 ### GET /goals?month=AAAA-MM | from=&to= &company_id=&contract_id=&bathroom_ids=1,2,3&user_id=&bathroom_state=active|inactive&cleaning_status=valid|cancelled|all&detail=1
 admin, gestor e fiscal (escopo de sempre); limpeza/manutenção 403. Sem período = mês atual.
-200 → `{ period: {from, to, today, ended}, summary: {bathrooms, active_today, inactive_today, initial_goal, inactive_days, adjusted_goal, done, pending, met, below, attainment: number|null}, bathrooms: [{ bathroom: {id, name, location}, company: {id, name}, contract: {id, code, name}, state_today: "active"|"inactive", goal_source: "typed"|"calculated", cleanings_per_day, initial_goal, inactive_days, inactive_dates: [{date, reason}], adjusted_goal, done, cleaning_dates: string[], missed_dates: string[], pending, attainment: number|null, status: "met"|"in_progress"|"not_met"|"no_goal", cleanings?: [{id, date, started_time, finished_time, user, checklist: {answered, total}, status, cancel_reason, day_state, notes}] (só com detail=1) }] }`
-- Meta inicial = meta digitada no banheiro (`monthly_goal`) ou 1 limpeza por dia de limpeza do período.
-- Meta ajustada = meta inicial − dias inativos (inativação por período, banheiro inativado, feriados e folgas).
-- Todas as limpezas contam. Pendentes = meta ajustada − realizadas. `attainment` = realizadas ÷ meta ajustada.
-- Rótulos de `status`: met = "Cumprida", in_progress = "Em andamento", not_met = "Não cumprida", no_goal = "Sem meta".
-Usado por: Painel ("Este mês"), cartões do Histórico, Relatórios → "Metas por banheiro" e página do banheiro.
+200 → `{ period: {from, to, today, ended}, summary: {bathrooms, active_today, inactive_today, done, inactive_days, days_missed, bathrooms_with_missed, today: {required, cleaned, not_cleaned, cleanings}}, bathrooms: [{ bathroom: {id, name, location}, company: {id, name}, contract: {id, code, name}, state_today: "active"|"inactive", cleanings_per_day, done, cleaning_dates: string[], counts_by_day: {data: quantidade}, planned_dates: string[], days_cleaned, days_missed, missed_dates: string[], inactive_days, inactive_dates: [{date, reason}], expected_today: boolean, done_today: number, cleanings?: [{id, date, started_time, finished_time, user, checklist: {answered, total}, status, cancel_reason, day_state, notes}] (só com detail=1) }] }`
+- `summary.today` vale para o dia de hoje mesmo quando o período pedido é outro: `required` = banheiros que precisam de limpeza hoje; `cleaned`/`not_cleaned` = desses, quantos já têm limpeza; `cleanings` = total de limpezas de hoje (com as adicionais).
+- A API ainda pode devolver os campos antigos da meta (`initial_goal`, `adjusted_goal`, `pending`, `attainment`, `status`, `goal_source`, `met`, `below`); as telas não usam.
+Usado por: Painel ("Hoje" com `from=to=hoje`; "Este mês" com `month`), cartões do Histórico, Relatórios → "Limpezas por banheiro" (tabela e grade "Por dia") e página do banheiro ("Este mês").
 
 ### GET /goals/export?(mesmos filtros)
-200 → arquivo `.xlsx` (`Content-Disposition` com o nome). A interface baixa com `fetch` autenticado (Bearer) e salva com o nome do cabeçalho. No mock o arquivo sai em `.csv`.
+200 → arquivo `.xlsx` com 3 abas (Resumo, Por dia, Detalhamento) e `Content-Disposition` com o nome. A interface baixa com `fetch` autenticado (Bearer) e salva com o nome do cabeçalho. No mock o arquivo sai em `.csv` (só o resumo).
 
-### Banheiro: `monthly_goal: number|null`
-`GET /bathrooms/{id}` devolve e `PATCH /bathrooms/{id}` aceita `monthly_goal` (inteiro ≥ 1 ou `null` = meta calculada). Na interface, os períodos de `status-periods` chamam-se "Inativar por período / Inativação" (mesma rota: data inicial, data final, motivo).
+### Campos que saíram das telas
+`Bathroom.monthly_goal` e `rules.monthly_target` / `rules.monthly_goal` não aparecem mais em nenhuma tela e não são enviados nos `PATCH`. Na interface, os períodos de `status-periods` chamam-se "Inativar por período / Inativação" (mesma rota: data inicial, data final, motivo).
+Funcionários (Relatórios) usa `by_person[].done` de `/stats`; Fechamento do mês mostra só `done + extras` ("Limpezas realizadas") e `not_done` ("Dias sem limpeza").
 
 ### Limpeza: check-in e checklist parcial
 `POST /cleanings` aceita `client_started_at` (ISO, momento em que a tela de registro foi aberta; também vai na fila sem internet) e o `checklist` não precisa ter todos os itens. `Cleaning.started_at: string|null`.

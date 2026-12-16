@@ -30,7 +30,8 @@ export function RulesTab({ contract: c, ctx }: { contract: ContractDetail; ctx: 
   const [r, setR] = useState<ContractRules>(c.rules);
   useEffect(() => setR(c.rules), [c.rules]);
   const save = useAction(() => {
-    const { monthly_goal: _ignored, ...rules } = r;
+    // Meta e percentual não existem mais na tela: não são enviados.
+    const { monthly_goal: _goal, monthly_target: _target, ...rules } = r;
     return updateContract(c.id, rules);
   }, { success: "Regras salvas." });
   const e = save.fields;
@@ -67,11 +68,6 @@ export function RulesTab({ contract: c, ctx }: { contract: ContractDetail; ctx: 
               );
             })}
           </div>
-        </Field>
-        <Field label="Percentual mínimo exigido (%)" id="monthly_target" error={e["monthly_target"]}>
-          <Input id="monthly_target" type="number" min={1} max={100} className="h-11 w-32" disabled={ro} value={r.monthly_target}
-            onChange={(ev) => setR({ ...r, monthly_target: Number(ev.target.value) })} />
-          <p className="mt-1 text-xs text-muted-foreground">Quanto das limpezas previstas precisa ser feito. Ex.: 100 = todas.</p>
         </Field>
         <Field label="Quem pode limpar os banheiros deste contrato" id="cleaning_access" error={e["cleaning_access"]}>
           <Options id="cleaning_access" value={r.cleaning_access} options={cleaningAccessLabel as Record<CleaningAccess, string>} disabled={ro} onChange={(v) => setR({ ...r, cleaning_access: v })} />
