@@ -40,7 +40,7 @@ function CleaningDetailPage() {
         return (
           <>
             <PageHeader title={c.bathroom.name} subtitle={`${c.location ?? "Sem local"} · ${c.contract.code} – ${c.contract.name}`}
-              eyebrow={<>{c.link.kind === "extra" ? <Pill tone="info">Limpeza extra</Pill> : <Pill tone="success">{shiftTaskLabel[c.link.shift ?? ""] ?? "Tarefa do dia"}</Pill>}<CleaningPills c={c} /></>} />
+              eyebrow={<>{c.link.kind === "extra" ? <Pill tone="info">Limpeza adicional</Pill> : <Pill tone="success">{shiftTaskLabel[c.link.shift ?? ""] ?? "Tarefa do dia"}</Pill>}<CleaningPills c={c} /></>} />
             <DataCard title="Horários">
               <dl className="grid gap-2 p-4 text-sm sm:grid-cols-2">
                 <div><dt className="text-muted-foreground">Registrada pelo servidor</dt><dd className="font-bold tabular-nums text-ink">{fmtDate(isoDay(c.registered_at))} às {fmtTime(c.registered_at)}</dd></div>

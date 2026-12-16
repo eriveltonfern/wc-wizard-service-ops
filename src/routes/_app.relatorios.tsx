@@ -104,9 +104,9 @@ function DrillRow({ title, detail, onClick }: { title: string; detail?: string; 
 }
 
 function PeopleTable({ rows, onPick, selected, historySearch }: {
-  rows: { user: { id: number; name: string }; teams: string[]; done: number }[]; onPick: (id: number) => void; selected?: number | undefined; historySearch: FilterSearch;
+  rows: { user: { id: number; name: string }; teams: string[]; cleanings: number }[]; onPick: (id: number) => void; selected?: number | undefined; historySearch: FilterSearch;
 }) {
-  const max = Math.max(1, ...rows.map((r) => r.done));
+  const max = Math.max(1, ...rows.map((r) => r.cleanings));
   if (rows.length === 0) return <EmptyState icon={BarChart3} title="Nenhuma limpeza de funcionário com estes filtros." />;
   return (
     <DataCard title="Funcionários" actions={<span className="text-sm tabular-nums text-muted-foreground">{rows.length}</span>}>
@@ -116,16 +116,16 @@ function PeopleTable({ rows, onPick, selected, historySearch }: {
             <button type="button" onClick={() => onPick(p.user.id)} className="min-w-0 flex-1 text-left">
               <span className="block font-bold text-ink hover:underline">{p.user.name}</span>
               <span className="block text-muted-foreground">{p.teams.join(", ") || "—"}</span>
-              <span className="mt-1.5 block h-1.5 overflow-hidden rounded-full bg-secondary"><span className="block h-full rounded-full bg-primary" style={{ width: `${(p.done / max) * 100}%` }} /></span>
+              <span className="mt-1.5 block h-1.5 overflow-hidden rounded-full bg-secondary"><span className="block h-full rounded-full bg-primary" style={{ width: `${(p.cleanings / max) * 100}%` }} /></span>
             </button>
             <span className="flex flex-wrap items-center gap-2">
-              <Pill tone="info">{p.done} limpeza{p.done === 1 ? "" : "s"}</Pill>
+              <Pill tone="info">{p.cleanings} limpeza{p.cleanings === 1 ? "" : "s"} realizada{p.cleanings === 1 ? "" : "s"}</Pill>
               <Button asChild variant="outline" size="sm" className="print:hidden"><Link to="/historico" search={{ ...historySearch, pessoa: p.user.id }}>Limpezas</Link></Button>
             </span>
           </li>
         ))}
       </ul>
-      <p className="border-t px-4 py-2 text-xs text-muted-foreground">Quantidade de limpezas de cada funcionário no período. Clique no nome para filtrar por esse funcionário.</p>
+      <p className="border-t px-4 py-2 text-xs text-muted-foreground">Limpezas realizadas por cada funcionário no período, com as adicionais. Clique no nome para filtrar por esse funcionário.</p>
     </DataCard>
   );
 }

@@ -18,7 +18,7 @@ import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/
 type Search = FilterSearch & {
   aba?: "alteracoes" | undefined; situacao?: HistorySituation | undefined; tipo?: string | undefined; limpeza?: number | undefined;
 };
-const SITUATIONS: [HistorySituation, string][] = [["on_time", "No prazo"], ["late", "Atrasada"], ["extra", "Adicional"], ["cancelled", "Cancelada"]];
+const SITUATIONS: [HistorySituation, string][] = [["done", "Realizada"], ["extra", "Adicional"], ["cancelled", "Cancelada"]];
 const TYPES: [string, string][] = [["contract", "Contrato"], ["bathroom", "Banheiro"], ["team", "Equipe"], ["user", "Pessoa"], ["company", "Empresa"]];
 
 export const Route = createFileRoute("/_app/historico")({

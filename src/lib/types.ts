@@ -215,14 +215,16 @@ export type Stats = {
   by_contract: (StatTotals & { contract: Ref })[];
   by_bathroom: (StatTotals & { bathroom: { id: number; name: string }; location?: string | undefined; contract: Ref; company: { id: number; name: string } })[];
   by_day: { date: ISODate; expected: number; done: number; not_done: number; extras: number }[];
-  by_person: { user: { id: number; name: string }; teams: string[]; done: number; on_time: number }[];
+  /** cleanings = todas as limpezas da pessoa (done + extras, adicionais incluídas). */
+  by_person: { user: { id: number; name: string }; teams: string[]; done: number; on_time: number; extras: number; cleanings: number }[];
 };
 export type StatsFilter = { from?: ISODate | undefined; to?: ISODate | undefined; month?: string | undefined; company_id?: number | undefined; contract_id?: number | undefined; bathroom_id?: number | undefined; user_id?: number | undefined };
 export type PendingTask = {
   id: string; date: ISODate; shift: Shift; shift_end: Shift; shift_ends_at: string; kind: "pending" | "late" | "not_done"; overdue_since: string | null;
   bathroom: { id: number; name: string }; location?: string | undefined; contract: Ref;
 };
-export type HistorySituation = "on_time" | "late" | "extra" | "cancelled";
+/** done = realizada (1ª do dia) · extra = adicional · cancelled = cancelada. A API ainda aceita on_time e late, que a tela não usa mais. */
+export type HistorySituation = "done" | "on_time" | "late" | "extra" | "cancelled";
 export type CleaningHistory = { totals: StatTotals; rows: Cleaning[]; total: number; limit: number };
 export type AuditEntry = AuditEvent & { entity_label: string; entity_name?: string | undefined };
 export type Closing = {

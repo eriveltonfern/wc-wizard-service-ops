@@ -62,14 +62,21 @@ export function computeStats(d: MockDb, p: PreviewDb, f: StatsFilter, now = new 
   for (const c of extras) bump(c.contract_id, c.bathroom_id, cleaningDate(c), (x) => x.extras++);
 
   // por pessoa: limpezas válidas que contaram como tarefa
-  const people = new Map<number, { done: number; on_time: number }>();
+  const people = new Map<number, { done: number; on_time: number; extras: number }>();
   for (const c of p.cleanings) {
     if (c.status !== "valid" || !c.task_id || !f.contractIds.has(c.contract_id) || (f.bathroomId && c.bathroom_id !== f.bathroomId)) continue;
     if (f.userId && c.user_id !== f.userId) continue;
     const date = c.task_id.split("-").slice(1, 4).join("-");
     if (date < from || date > to) continue;
-    const x = people.get(c.user_id) ?? { done: 0, on_time: 0 };
+    const x = people.get(c.user_id) ?? { done: 0, on_time: 0, extras: 0 };
     x.done++; if (!c.out_of_shift) x.on_time++;
+    people.set(c.user_id, x);
+  }
+  // adicionais de cada pessoa: também contam em `cleanings`
+  for (const c of extras) {
+    if (f.userId && c.user_id !== f.userId) continue;
+    const x = people.get(c.user_id) ?? { done: 0, on_time: 0, extras: 0 };
+    x.extras++;
     people.set(c.user_id, x);
   }
   const contractRef = (id: number) => { const c = d.contracts.find((x) => x.id === id)!; return { id, code: c.code, name: c.name }; };
@@ -96,8 +103,8 @@ export function computeStats(d: MockDb, p: PreviewDb, f: StatsFilter, now = new 
       .sort((a, b) => a.date.localeCompare(b.date)),
     by_person: [...people].map(([id, x]) => {
       const teams = d.teams.filter((t) => f.contractIds.has(t.contract_id) && d.members.some((m) => m.team_id === t.id && m.user_id === id)).map((t) => t.name);
-      return { user: { id, name: d.users.find((u) => u.id === id)?.name ?? "—" }, teams: [...new Set(teams)], done: x.done, on_time: x.on_time };
-    }).sort((a, b) => b.done - a.done),
+      return { user: { id, name: d.users.find((u) => u.id === id)?.name ?? "—" }, teams: [...new Set(teams)], done: x.done, on_time: x.on_time, extras: x.extras, cleanings: x.done + x.extras };
+    }).sort((a, b) => b.cleanings - a.cleanings),
   };
 }
 
@@ -292,7 +299,7 @@ export function handleReports(method: string, path: string, q: URLSearchParams, 
     const stats = computeStats(d, p, { ...per, contractIds: ids, bathroomId: bid }, now);
     const rows = p.cleanings.filter((c) => ids.has(c.contract_id) && cleaningDate(c) >= stats.from && cleaningDate(c) <= stats.to
       && (!bid || c.bathroom_id === bid) && (!uid || c.user_id === uid)
-      && (!sit || (sit === "on_time" ? c.status === "valid" && !!c.task_id && !c.out_of_shift
+      && (!sit || (sit === "done" ? c.status === "valid" && !!c.task_id : sit === "on_time" ? c.status === "valid" && !!c.task_id && !c.out_of_shift
         : sit === "late" ? c.status === "valid" && c.out_of_shift
         : sit === "extra" ? c.status === "valid" && !c.task_id
         : sit === "cancelled" ? c.status === "cancelled" : true)))

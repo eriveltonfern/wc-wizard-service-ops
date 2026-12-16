@@ -181,7 +181,7 @@ function DaysOffSection({ contractId, readOnly }: { contractId: number; readOnly
   return (
     <section className="space-y-4 rounded-[10px] border bg-card p-5">
       <h2 className="text-lg font-semibold text-foreground">Dias sem limpeza (feriados e folgas)</h2>
-      <p className="text-xs text-muted-foreground">Nesse dia o sistema não cobra limpeza: as tarefas ficam canceladas e não entram no percentual. Se alguém limpar mesmo assim, conta como limpeza extra. Esqueceu de marcar um feriado? Dá para marcar dias que já passaram (até 60 dias): as limpezas não feitas daquele dia deixam de contar.</p>
+      <p className="text-xs text-muted-foreground">Nesse dia o sistema não cobra limpeza: as tarefas ficam canceladas e não contam como dia sem limpeza. Se alguém limpar mesmo assim, conta como limpeza adicional. Esqueceu de marcar um feriado? Dá para marcar dias que já passaram (até 60 dias): as limpezas não feitas daquele dia deixam de contar.</p>
       {q.isPending ? <p className="text-sm text-muted-foreground">Carregando…</p> : q.isError ? (
         <div className="text-sm text-danger">Não foi possível carregar os dias. <Button variant="link" onClick={() => void q.refetch()}>Tentar de novo</Button></div>
       ) : q.data.length === 0 ? <p className="text-sm text-muted-foreground">Nenhum dia marcado.</p> : (

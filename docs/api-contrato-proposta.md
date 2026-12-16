@@ -120,7 +120,7 @@ Schema `StatTotals`: `{ expected, done, not_done, pending, late_pending, cancell
 ### GET /pending-tasks?contract_id=&shift=
 Pendentes/atrasadas de hoje e não feitas dos últimos 7 dias. 200 → `[{ id, date, shift, shift_ends_at, kind: "pending"|"late"|"not_done", overdue_since (ISO do fim do turno ou null), bathroom, location, contract }]`.
 
-### GET /history/cleanings?month=|from=&to= &contract_id=&bathroom_id=&user_id=&situation=on_time|late|extra|cancelled
+### GET /history/cleanings?month=|from=&to= &contract_id=&bathroom_id=&user_id=&situation=done|extra|cancelled (ainda aceita on_time|late)
 200 → `{ totals: StatTotals (período+contrato+banheiro; pessoa e situação só filtram a lista), rows: Cleaning[] (até 300, mais recentes primeiro), total, limit }`.
 
 ### GET /audit?entity=contract|bathroom|team|user|company
@@ -203,7 +203,7 @@ Usado por: Painel ("Hoje" com `from=to=hoje`; "Este mês" com `month`), cartões
 
 ### Campos que saíram das telas
 `Bathroom.monthly_goal` e `rules.monthly_target` / `rules.monthly_goal` não aparecem mais em nenhuma tela e não são enviados nos `PATCH`. Na interface, os períodos de `status-periods` chamam-se "Inativar por período / Inativação" (mesma rota: data inicial, data final, motivo).
-Funcionários (Relatórios) usa `by_person[].done` de `/stats`; Fechamento do mês mostra só `done + extras` ("Limpezas realizadas") e `not_done` ("Dias sem limpeza").
+Funcionários (Relatórios) mostra `by_person[].cleanings` de `/stats` (= `done + extras`, todas as limpezas da pessoa) como "Limpezas realizadas"; o filtro Situação do Histórico manda `situation=done` (Realizada = válida que não é adicional), `extra` (Adicional) ou `cancelled`; Fechamento do mês mostra só `done + extras` ("Limpezas realizadas") e `not_done` ("Dias sem limpeza").
 
 ### Limpeza: check-in e checklist parcial
 `POST /cleanings` aceita `client_started_at` (ISO, momento em que a tela de registro foi aberta; também vai na fila sem internet) e o `checklist` não precisa ter todos os itens. `Cleaning.started_at: string|null`.

@@ -139,3 +139,24 @@ it("regras do contrato salvam sem meta e sem percentual", () => {
   expect(res.status).toBe(200);
   expect(res.body.data.rules.default_cleanings_per_day).toBe(2);
 });
+
+it("Funcionários: limpezas realizadas = todas as limpezas da pessoa, adicionais incluídas", () => {
+  resetMockDb();
+  for (let i = 0; i < 2; i++) expect(post(1).status).toBe(201);
+  const people = r("GET", `/stats?from=${today()}&to=${today()}`).body.data.by_person;
+  expect(people.length).toBeGreaterThan(0);
+  for (const p of people) expect(p.cleanings).toBe(p.done + p.extras);
+  const me = people.find((p: any) => p.user.id === 4);
+  expect(me.cleanings).toBeGreaterThanOrEqual(2);
+  expect(me.extras).toBeGreaterThanOrEqual(1);
+});
+
+it("Histórico: Realizada, Adicional e Cancelada não se misturam", () => {
+  resetMockDb();
+  for (let i = 0; i < 2; i++) expect(post(1).status).toBe(201);
+  const rows = (sit: string) => r("GET", `/history/cleanings?from=${today()}&to=${today()}&situation=${sit}`).body.data.rows;
+  expect(rows("extra").length).toBeGreaterThan(0);
+  expect(rows("done").every((c: any) => c.status === "valid" && c.link.kind === "task")).toBe(true);
+  expect(rows("extra").every((c: any) => c.status === "valid" && c.link.kind === "extra")).toBe(true);
+  expect(rows("cancelled").every((c: any) => c.status === "cancelled")).toBe(true);
+});

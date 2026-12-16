@@ -36,7 +36,7 @@ export function timeLine(c: Cleaning) {
   return `${dayOf(c.registered_at)} · ${fmtTime(c.registered_at)}`;
 }
 export function effectText(e: CancelEffect | undefined, c: Cleaning) {
-  if (!e || e.kind === "extra") return "Era uma limpeza extra: nenhuma tarefa muda.";
+  if (!e || e.kind === "extra") return "Era uma limpeza adicional: nenhuma tarefa muda.";
   const shift = c.link.kind === "task" && c.link.shift ? shiftTaskLabel[c.link.shift]!.replace("Tarefa", "tarefa") : "tarefa";
   return e.kind === "pending"
     ? `A ${shift} de hoje volta a ficar pendente e a equipe pode fazer de novo.`

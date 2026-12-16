@@ -66,7 +66,7 @@ function TodayPage() {
             </section>
 
             {t.next ? <NextCard task={t.next} /> : (
-              <EmptyState icon={CheckCircle2} title="Tudo feito por hoje." description="Não há limpeza pendente agora. Se precisar, registre uma limpeza extra pela busca.">
+              <EmptyState icon={CheckCircle2} title="Tudo feito por hoje." description="Não há limpeza pendente agora. Se precisar, registre uma limpeza adicional pela busca.">
                 <Button asChild variant="outline" className="h-12"><Link to="/buscar">Buscar banheiro</Link></Button>
               </EmptyState>
             )}

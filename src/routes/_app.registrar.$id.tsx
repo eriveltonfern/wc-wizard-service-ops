@@ -131,9 +131,9 @@ function Wizard({ form }: { form: CleaningForm }) {
         <h1 className="text-xl font-extrabold text-ink">Limpeza registrada às {fmtTime(c.registered_at)}</h1>
         <p className="text-sm text-muted-foreground">{c.bathroom.name}{c.location ? ` · ${c.location}` : ""}</p>
         <div className="flex flex-wrap justify-center gap-2">
-          {c.link.kind === "extra" ? <Pill tone="info">Limpeza extra</Pill> : <Pill tone="success">{shiftTaskLabel[c.link.shift ?? ""] ?? "Tarefa do dia"}</Pill>}
+          {c.link.kind === "extra" ? <Pill tone="info">Limpeza adicional</Pill> : <Pill tone="success">{shiftTaskLabel[c.link.shift ?? ""] ?? "Tarefa do dia"}</Pill>}
         </div>
-        {c.link.kind === "extra" && <p className="text-xs text-muted-foreground">Não havia limpeza pendente para este banheiro agora. Ela fica registrada à parte e não entra no percentual.</p>}
+        {c.link.kind === "extra" && <p className="text-xs text-muted-foreground">Este banheiro já foi limpo hoje. Esta limpeza também conta.</p>}
         <div className="grid w-full gap-2">
           {isModuleOn("chamados") && (c.ticket_suggestions?.length ?? 0) > 0 && (
             <Button variant="destructive" className="h-12 w-full" onClick={() => navigate({ to: "/relatar/$id", params: { id: String(c.bathroom.id) }, search: { limpeza: c.id, n: 0 } })}>
@@ -179,7 +179,7 @@ function Wizard({ form }: { form: CleaningForm }) {
         {form.pending_task ? shiftWindowLabel(form.pending_task.shift, form.pending_task.shift_end) === "Dia todo"
           ? <>Vale para a <strong className="text-ink">limpeza do dia</strong> (até {form.pending_task.shift_ends_at}).</>
           : <>Vale para a <strong className="text-ink">limpeza de {shiftWindowLabel(form.pending_task.shift, form.pending_task.shift_end).toLowerCase()}</strong> (até {form.pending_task.shift_ends_at}).</>
-          : "Não há limpeza pendente agora: será registrada como limpeza extra."}
+          : "Não há limpeza pendente agora: será registrada como limpeza adicional."}
       </p>
 
       <h1 className="text-2xl font-extrabold tracking-tight text-ink">{titles[current]}</h1>
