@@ -214,7 +214,7 @@ function bathroom(d: MockDb, b: DbBathroom): Bathroom {
   const co = d.companies.find((x) => x.id === c.company_id)!;
   return { id: b.id, contract_id: c.id, contract: { id: c.id, code: c.code, name: c.name }, company: { id: co.id, name: co.name }, location: l ? { id: l.id, name: l.name } : undefined,
     name: b.name, qr_token: b.qr_token, kind: b.kind, floor: opt(b.floor), notes: opt(b.notes),
-    cleanings_per_day: opt(b.cleanings_per_day), weekdays: opt(b.weekdays),
+    cleanings_per_day: opt(b.cleanings_per_day), weekdays: opt(b.weekdays), monthly_goal: b.monthly_goal ?? null,
     effective_plan: { cleanings_per_day: b.cleanings_per_day ?? c.rules.default_cleanings_per_day, weekdays: b.weekdays ?? c.rules.default_weekdays },
     status: b.status };
 }
@@ -616,9 +616,10 @@ function bathroomInput(d: MockDb, contractId: number, body: Body, existing?: DbB
   const kind = v.oneOf("kind", ["masculino", "feminino", "unissex", "pcd"] as const, true);
   const cleanings_per_day = v.int("cleanings_per_day", false, 1);
   const wd = weekdays(v, "weekdays");
+  const monthly_goal = v.int("monthly_goal", false, 1);
   const floor = v.str("floor"); const notes = v.str("notes");
   v.done();
-  return { name: name!, location_id, kind: kind!, floor, notes, cleanings_per_day, weekdays: wd };
+  return { name: name!, location_id, kind: kind!, floor, notes, cleanings_per_day, weekdays: wd, monthly_goal };
 }
 on("GET", "/bathrooms", ({ d, me, query }) => {
   const ids = scopeIds(d, me);

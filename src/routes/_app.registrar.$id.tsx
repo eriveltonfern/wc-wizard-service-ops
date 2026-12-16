@@ -69,6 +69,8 @@ function Wizard({ form }: { form: CleaningForm }) {
   const [sending, setSending] = useState(false);
   const [done, setDone] = useState<Done | null>(null);
   const key = useRef(crypto.randomUUID());
+  // Check-in: momento em que a tela de registro foi aberta.
+  const startedAt = useRef(new Date().toISOString());
   const top = useRef<HTMLDivElement>(null);
   const current = steps[step]!;
 
@@ -80,9 +82,10 @@ function Wizard({ form }: { form: CleaningForm }) {
     const item: QueuedCleaning = {
       bathroom_id: form.bathroom.id, bathroom_name: form.bathroom.name,
       photo_before: photos.before, photo_after: photos.after,
-      checklist: form.checklist.map((i) => ({ item_id: i.id, answer: answers[i.id]?.answer ?? ("" as ChecklistAnswer), open_ticket: answers[i.id]?.ticket })),
+      // Só os itens respondidos são enviados: o checklist pode ficar incompleto.
+      checklist: form.checklist.flatMap((i) => { const a = answers[i.id]; return a ? [{ item_id: i.id, answer: a.answer, open_ticket: a.ticket }] : []; }),
       notes: notes.trim() || undefined,
-      client_finished_at: new Date().toISOString(), idempotency_key: key.current,
+      client_started_at: startedAt.current, client_finished_at: new Date().toISOString(), idempotency_key: key.current,
     };
     // Só mostra "Guardada no celular" se gravou de verdade no aparelho.
     const queue = async () => {
@@ -153,7 +156,7 @@ function Wizard({ form }: { form: CleaningForm }) {
   return (
     <div ref={top} className="scroll-mt-20 space-y-4">
       <PageHelp>
-        Siga os passos: foto antes, checklist, foto depois e envio. Se a internet cair, a limpeza fica guardada no celular e é enviada depois.
+        Siga os passos: foto antes, checklist, foto depois e envio. No checklist, responda o que conferiu — não é obrigatório marcar todos os itens. Se a internet cair, a limpeza fica guardada no celular e é enviada depois.
         <br /><SimOfflineToggle />
       </PageHelp>
       <div className="flex items-center gap-2">
@@ -283,10 +286,9 @@ function ChecklistStep({ items, answers, onChange, onNext, setError }: {
     ["not_ok", "Não OK", "bg-danger text-primary-foreground border-danger"],
     ["na", "Não se aplica", "bg-neutral text-primary-foreground border-neutral"],
   ];
-  const missing = items.filter((i) => !answers[i.id]).length;
   return (
     <div className="space-y-3">
-      <p className="text-sm text-muted-foreground">Responda todos os itens para continuar.</p>
+      <p className="text-sm text-muted-foreground">Marque os itens que você conferiu. Não é obrigatório responder todos.</p>
       {items.map((i) => {
         const a = answers[i.id];
         return (
@@ -317,10 +319,7 @@ function ChecklistStep({ items, answers, onChange, onNext, setError }: {
           </fieldset>
         );
       })}
-      <Button className="h-12 w-full" onClick={() => {
-        if (missing > 0) { setError(missing === 1 ? "Falta responder 1 item do checklist." : `Faltam responder ${missing} itens do checklist.`); return; }
-        onNext();
-      }}>Continuar</Button>
+      <Button className="h-12 w-full" onClick={onNext}>Continuar</Button>
     </div>
   );
 }

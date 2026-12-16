@@ -2,12 +2,15 @@ import { useState } from "react";
 import { PageHelp } from "@/components/layout/PageHeader";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
+import { isModuleOn } from "@/lib/modules";
+import { GOAL_STATUS, MONTHS, pct } from "@/components/reports/kit";
+import { Pill } from "@/components/ui-kit";
 import { ArrowLeft, ArrowRightLeft, Printer, Trash2 } from "lucide-react";
 import { CleanersCard, TransferDialog } from "@/components/bathrooms/manage";
-import { getBathroom, getContract, inactivateBathroom, reactivateBathroom } from "@/lib/endpoints";
+import { getBathroom, getContract, getGoals, inactivateBathroom, reactivateBathroom } from "@/lib/endpoints";
 import { ApiError } from "@/lib/api";
 import { canManageContracts, meQuery } from "@/lib/auth";
-import { bathroomKindLabel, fmtPeriod, hasOwnPlan, planLabel } from "@/lib/format";
+import { bathroomKindLabel, fmtPeriod, hasOwnPlan, planLabel, todayIso } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 import { QrSvg } from "@/components/QrSvg";
 import { ErrorBlock, FormError, LoadingBlock, PendingButton, StatusBadge, useAction } from "@/components/contracts/kit";
@@ -17,9 +20,9 @@ export const Route = createFileRoute("/_app/banheiros/$id")({
   head: () => ({
     meta: [
       { title: "Banheiro · WCCheck 2.0" },
-      { name: "description", content: "Dados, QR, interdições e ações de um banheiro." },
+      { name: "description", content: "Dados, QR, meta do mês, inativações e ações de um banheiro." },
       { property: "og:title", content: "Banheiro · WCCheck 2.0" },
-      { property: "og:description", content: "Dados, QR, interdições e ações de um banheiro." },
+      { property: "og:description", content: "Dados, QR, meta do mês, inativações e ações de um banheiro." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],
@@ -38,6 +41,9 @@ function BathroomPage() {
   const q = useQuery({ queryKey: ["bathroom", bid], queryFn: () => getBathroom(bid), retry: false });
   const [dlg, setDlg] = useState<Dlg>(null);
   const contract = useQuery({ queryKey: ["contract", q.data?.contract_id], queryFn: () => getContract(q.data!.contract_id), enabled: !!q.data });
+  const month = todayIso().slice(0, 7);
+  const goals = useQuery({ queryKey: ["goals", { month, bathroom_ids: String(bid) }], queryFn: () => getGoals({ month, bathroom_ids: String(bid) }), enabled: isModuleOn("numeros") });
+  const goal = goals.data?.bathrooms[0];
   const toggle = useAction(() => (q.data!.status === "active" ? inactivateBathroom : reactivateBathroom)(bid), { success: "Situação do banheiro atualizada." });
 
   const back = <Link to="/banheiros" className="inline-flex min-h-11 items-center gap-2 text-sm font-medium text-primary hover:underline"><ArrowLeft className="h-4 w-4" />Voltar para banheiros</Link>;
@@ -53,7 +59,7 @@ function BathroomPage() {
   return (
     <div className="space-y-5">
       {back}
-      <PageHelp>Dados do banheiro, QR atual e interdições. O QR serve para os usuários avaliarem o banheiro. Gerar novo QR faz a etiqueta antiga parar de funcionar. "Transferir" passa o banheiro para outro contrato mantendo o mesmo QR e o histórico.</PageHelp>
+      <PageHelp>Dados do banheiro, QR atual, meta do mês e inativações por período. A meta do mês é 1 limpeza por dia de limpeza (ou a quantidade digitada em "Editar"); os dias inativos saem da meta. O QR serve para os usuários avaliarem o banheiro. Gerar novo QR faz a etiqueta antiga parar de funcionar. "Transferir" passa o banheiro para outro contrato mantendo o mesmo QR e o histórico.</PageHelp>
       <header className="rounded-[10px] border bg-card p-5">
         <div className="flex flex-wrap items-center gap-3">
           <h1 className="text-2xl font-extrabold tracking-tight text-ink">{b.name}</h1>
@@ -71,7 +77,7 @@ function BathroomPage() {
             <Button variant="outline" className="min-h-11" onClick={() => setDlg("edit")}>Editar</Button>
             <PendingButton variant="outline" pending={toggle.pending} onClick={() => void toggle.run()}>{b.status === "active" ? "Inativar" : "Reativar"}</PendingButton>
             <Button variant="outline" className="min-h-11" onClick={() => setDlg("qr")}>Gerar novo QR</Button>
-            <Button variant="outline" className="min-h-11" onClick={() => setDlg("periods")}>Interdições</Button>
+            <Button variant="outline" className="min-h-11" onClick={() => setDlg("periods")}>Inativar por período</Button>
             {b.status === "active" && <Button asChild variant="outline" className="min-h-11"><Link to="/etiquetas" search={{ contrato: b.contract_id, banheiro: b.id }}><Printer className="h-4 w-4" />Imprimir etiqueta</Link></Button>}
             <Button variant="outline" className="min-h-11" onClick={() => setDlg("transfer")}><ArrowRightLeft className="h-4 w-4" />Transferir</Button>
             <Button variant="outline" className="min-h-11 text-danger" onClick={() => setDlg("delete")}><Trash2 className="h-4 w-4" />Excluir</Button>
@@ -88,6 +94,7 @@ function BathroomPage() {
             <Item k="Tipo" v={bathroomKindLabel[b.kind] ?? b.kind} />
             <Item k="Andar" v={b.floor ?? "—"} />
             <Item k="Plano de limpeza" v={hasOwnPlan(b) ? planLabel(b.effective_plan) : `Padrão do contrato (${planLabel(b.effective_plan)})`} />
+            <Item k="Meta do mês (limpezas)" v={b.monthly_goal != null ? `${b.monthly_goal} (digitada)` : "Calculada: 1 por dia de limpeza do mês"} />
             {b.notes && <div className="sm:col-span-2"><Item k="Observações" v={b.notes} /></div>}
           </dl>
         </section>
@@ -100,9 +107,30 @@ function BathroomPage() {
 
       {contract.data?.rules.cleaning_access === "assigned" && <CleanersCard bathroomId={b.id} canManage={canManage} />}
 
+      {isModuleOn("numeros") && (
+        <section className="rounded-[10px] border bg-card p-5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-lg font-semibold text-foreground">Meta de {MONTHS[Number(month.slice(5)) - 1]}</h2>
+            {goal && <Pill tone={(GOAL_STATUS[goal.status] ?? GOAL_STATUS.no_goal).tone}>{(GOAL_STATUS[goal.status] ?? GOAL_STATUS.no_goal).label}</Pill>}
+          </div>
+          {goals.isPending ? <p className="mt-2 text-sm text-muted-foreground">Carregando a meta…</p>
+            : goals.isError ? <p className="mt-2 text-sm text-danger">Não foi possível carregar a meta. <button type="button" className="font-semibold underline" onClick={() => void goals.refetch()}>Tentar de novo</button></p>
+            : !goal ? <p className="mt-2 text-sm text-muted-foreground">Sem meta neste mês.</p> : (
+              <dl className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+                <Item k="Meta inicial" v={`${goal.initial_goal}${goal.goal_source === "typed" ? " (digitada)" : ""}`} />
+                <Item k="Dias inativos" v={String(goal.inactive_days)} />
+                <Item k="Meta ajustada" v={String(goal.adjusted_goal)} />
+                <Item k="Realizadas" v={String(goal.done)} />
+                <Item k="Pendentes" v={String(goal.pending)} />
+                <Item k="% de cumprimento" v={pct(goal.attainment)} />
+              </dl>
+            )}
+        </section>
+      )}
+
       <section className="rounded-[10px] border bg-card p-5">
-        <h2 className="text-lg font-semibold text-foreground">Interdições</h2>
-        {b.status_periods.length === 0 ? <p className="mt-2 text-sm text-muted-foreground">Nenhuma interdição registrada.</p> : (
+        <h2 className="text-lg font-semibold text-foreground">Inativações por período</h2>
+        {b.status_periods.length === 0 ? <p className="mt-2 text-sm text-muted-foreground">Nenhuma inativação registrada.</p> : (
           <ul className="mt-2 divide-y">
             {b.status_periods.map((p) => <li key={p.id} className="py-2 text-sm"><span className="font-medium">{fmtPeriod(p.starts_on, p.ends_on)}</span><span className="text-muted-foreground"> · {p.reason}</span></li>)}
           </ul>

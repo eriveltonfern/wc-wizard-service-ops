@@ -49,6 +49,11 @@ export async function resetMockData() {
   resetMockDb();
 }
 
+function expireSession() {
+  setToken(null);
+  if (typeof window !== "undefined" && window.location.pathname !== "/login") window.location.href = "/login";
+}
+
 type Envelope = { data?: unknown; meta?: unknown; error?: ErrorPayload } | null;
 
 type RequestResult = { data: unknown; meta: Record<string, unknown> | undefined };
@@ -78,12 +83,7 @@ async function requestRaw(method: string, path: string, body?: unknown): Promise
     json = status === 204 ? null : ((await res.json().catch(() => ({}))) as Envelope);
   }
 
-  if (status === 401 && path !== "/auth/login") {
-    setToken(null);
-    if (typeof window !== "undefined" && window.location.pathname !== "/login") {
-      window.location.href = "/login";
-    }
-  }
+  if (status === 401 && path !== "/auth/login") expireSession();
   if (status >= 400 || json?.error) {
     const e = json?.error ?? { code: "unknown", message: "Erro inesperado." };
     throw new ApiError(e.code, e.message, status, e.fields, { missing: e.missing, counts: e.counts, contracts: e.contracts });
@@ -107,6 +107,31 @@ async function requestPage<T>(method: string, path: string, body?: unknown): Pro
   return { rows, total, limit };
 }
 
+/** Nome do arquivo no cabeçalho Content-Disposition (aceita filename*=UTF-8''... e filename="..."). */
+export function filenameFromDisposition(header: string | null, fallback: string) {
+  const star = header?.match(/filename\*\s*=\s*(?:UTF-8'[^']*')?([^;]+)/i)?.[1];
+  if (star) { try { return decodeURIComponent(star.trim().replace(/^"|"$/g, "")); } catch { /* usa o nome simples */ } }
+  return header?.match(/filename\s*=\s*"?([^";]+)"?/i)?.[1]?.trim() || fallback;
+}
+
+/** Baixa um arquivo com o token (Bearer). Devolve o conteúdo e o nome enviado pelo servidor. */
+async function download(path: string, fallbackName: string): Promise<{ blob: Blob; filename: string }> {
+  if (USE_MOCKS) {
+    const { data } = await requestRaw("GET", path);
+    const f = data as { filename: string; content: string };
+    return { blob: new Blob(["\ufeff" + f.content], { type: "text/csv;charset=utf-8" }), filename: f.filename };
+  }
+  const token = getToken();
+  const res = await fetch(BASE_URL + path, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
+  if (res.status === 401) expireSession();
+  if (!res.ok) {
+    const json = (await res.json().catch(() => null)) as Envelope;
+    const e = json?.error ?? { code: "unknown", message: "Não foi possível baixar o arquivo." };
+    throw new ApiError(e.code, e.message, res.status, e.fields);
+  }
+  return { blob: await res.blob(), filename: filenameFromDisposition(res.headers.get("Content-Disposition"), fallbackName) };
+}
+
 export const api = {
   get: <T>(path: string) => request<T>("GET", path),
   post: <T>(path: string, body?: unknown) => request<T>("POST", path, body),
@@ -114,4 +139,5 @@ export const api = {
   put: <T>(path: string, body?: unknown) => request<T>("PUT", path, body),
   delete: <T>(path: string) => request<T>("DELETE", path),
   getPage: <T>(path: string) => requestPage<T>("GET", path),
+  download,
 };

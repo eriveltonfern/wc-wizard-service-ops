@@ -3,27 +3,24 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQueries, useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { meQuery } from "@/lib/auth";
 import { CheckCircle2 } from "lucide-react";
-import { getContractActivation, getStats, listBathrooms, listCompanies, listContracts, listPendingTasks, listRatings, listTickets } from "@/lib/endpoints";
-import type { ActivationMissing, Cleaning } from "@/lib/types";
+import { getContractActivation, getGoals, getStats, listBathrooms, listCompanies, listContracts, listPendingTasks, listRatings, listTickets } from "@/lib/endpoints";
+import type { ActivationMissing } from "@/lib/types";
 import { PageHeader, PageHelp } from "@/components/layout/PageHeader";
 import { AttentionList, AttentionRow, DataCard, ErrorState, KpiCard, KpiGrid, Pill, SkeletonBlock } from "@/components/ui-kit";
 import { PreviewBanner, shiftWindowLabel } from "@/components/field/kit";
-import { complianceTone, pct } from "@/components/reports/kit";
+import { GOAL_STATUS, complianceTone, goalTone, pct } from "@/components/reports/kit";
 import { RATING_PROBLEM_LABEL, goalSummary, todayIso } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { isModuleOn } from "@/lib/modules";
-import { listTeams, listReview } from "@/lib/endpoints";
-import { CleaningDetail, MarkPills, timeLine } from "@/components/field/CleaningDetail";
-import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
-import { useQueryClient } from "@tanstack/react-query";
+import { listTeams } from "@/lib/endpoints";
 
 export const Route = createFileRoute("/_app/painel")({
   head: () => ({
     meta: [
       { title: "Painel · WCCheck 2.0" },
-      { name: "description", content: "Cumprimento das limpezas, pendências, banheiros com falha e o que precisa de atenção agora." },
+      { name: "description", content: "Meta do mês por banheiro, limpezas realizadas e pendentes e o que precisa de atenção agora." },
       { property: "og:title", content: "Painel · WCCheck 2.0" },
-      { property: "og:description", content: "Cumprimento das limpezas, pendências, banheiros com falha e o que precisa de atenção agora." },
+      { property: "og:description", content: "Meta do mês por banheiro, limpezas realizadas e pendentes e o que precisa de atenção agora." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],
@@ -39,26 +36,20 @@ const missingPill: Partial<Record<ActivationMissing, string>> = {
   company: "empresa inativa",
 };
 
-function reviewDetail(c: Cleaning) {
-  const reasons = [
-    ...(c.marks.includes("out_of_shift") ? ["Feita depois do prazo do turno"] : []),
-    ...(c.marks.includes("offline") ? ["Registrada sem internet e enviada depois"] : []),
-  ];
-  return [...reasons, timeLine(c), c.user.name].join(" · ");
-}
-
 function PainelPage() {
   const { data: me } = useSuspenseQuery(meQuery);
   const isAdmin = me.role === "admin";
   const readOnly = me.role === "fiscal";
-  const [cat, setCat] = useState<"" | "chamados" | "conferir" | "avaliacoes" | "empresas" | "atrasadas" | "contratos">("");
+  const [cat, setCat] = useState<"" | "chamados" | "avaliacoes" | "empresas" | "atrasadas" | "contratos">("");
   const [period, setPeriod] = useState<"hoje" | "mes">("mes");
   const today = todayIso();
-  const filter = period === "hoje" ? { from: today, to: today } : { month: today.slice(0, 7) };
+  const month = today.slice(0, 7);
   const numeros = isModuleOn("numeros");
   const limpeza = isModuleOn("limpeza");
-  const stats = useQuery({ queryKey: ["stats", filter], queryFn: () => getStats(filter), enabled: numeros });
-  const todayStats = useQuery({ queryKey: ["stats", { from: today, to: today }], queryFn: () => getStats({ from: today, to: today }), enabled: numeros });
+  const relatorios = isModuleOn("relatorios");
+  // "Hoje": limpezas de hoje (/stats). "Este mês": meta por banheiro (/goals).
+  const stats = useQuery({ queryKey: ["stats", { from: today, to: today }], queryFn: () => getStats({ from: today, to: today }), enabled: numeros && period === "hoje" });
+  const goals = useQuery({ queryKey: ["goals", { month }], queryFn: () => getGoals({ month }), enabled: numeros && period === "mes" });
   const companies = useQuery({ queryKey: ["companies"], queryFn: listCompanies, enabled: isAdmin });
   const noFiscal = (companies.data ?? []).filter((c) => c.status === "active" && c.fiscals_count === 0);
   const contracts = useQuery({ queryKey: ["contracts", { status: "" }], queryFn: () => listContracts() });
@@ -67,10 +58,6 @@ function PainelPage() {
   const urgentRows = urgent.data ?? [];
   const pendingToday = useQuery({ queryKey: ["pending-tasks", "painel", today], queryFn: () => listPendingTasks(), enabled: limpeza });
   const lateRows = (pendingToday.data ?? []).filter((t) => t.kind === "late" && t.date === today);
-  const qc = useQueryClient();
-  const [openCleaning, setOpenCleaning] = useState<number | null>(null);
-  const review = useQuery({ queryKey: ["review", "painel"], queryFn: () => listReview(), enabled: !readOnly && isModuleOn("conferencia") });
-  const reviewRows = (review.data?.rows ?? []).filter((c) => !c.review);
   const yesterday = new Date(Date.now() - 86400000);
   const ratings = useQuery({ queryKey: ["ratings", "negative-24h", today], queryFn: () => listRatings({ from: `${yesterday.getFullYear()}-${String(yesterday.getMonth() + 1).padStart(2, "0")}-${String(yesterday.getDate()).padStart(2, "0")}`, to: today }), enabled: isModuleOn("avaliacoes") });
   const badRatings = (ratings.data?.rows ?? []).filter((r) => r.score <= 2 && Date.now() - new Date(r.created_at).getTime() < 86400000);
@@ -90,20 +77,18 @@ function PainelPage() {
 
   const t = stats.data?.totals;
   const attained = t ? goalSummary(t).attained : null;
-  const td = todayStats.data?.totals;
+  const g = goals.data?.summary;
+  const below = (goals.data?.bathrooms ?? []).filter((b) => b.status === "in_progress" || b.status === "not_met").sort((a, b) => (a.attainment ?? 0) - (b.attainment ?? 0));
   const failures = (stats.data?.by_bathroom ?? []).filter((b) => b.not_done > 0);
   const num = (loading: boolean, error: boolean, v: ReactNode) => (loading ? "…" : error ? "—" : v ?? "—");
   const LIMIT = 8;
-  type Cat = "chamados" | "conferir" | "avaliacoes" | "empresas" | "atrasadas" | "contratos";
+  type Cat = "chamados" | "avaliacoes" | "empresas" | "atrasadas" | "contratos";
   type Row = { key: string; cat: Cat; node: ReactNode };
   const rows: Row[] = [
     ...urgentRows.map((tk) => ({ key: `tk-${tk.id}`, cat: "chamados" as Cat, node: (
       <AttentionRow key={`tk-${tk.id}`} to="/chamados" search={{ chamado: tk.id }} name={`Chamado urgente · ${tk.bathroom.name}`}
         detail={`${tk.description} · ${tk.company.name} · ${tk.contract.code}`}
         pills={<><Pill tone="danger">Urgente</Pill><Pill tone={tk.status === "open" ? "info" : "warning"}>{tk.status === "open" ? "Aberto" : "Em andamento"}</Pill></>} />) })),
-    ...reviewRows.map((c) => ({ key: `rv-${c.id}`, cat: "conferir" as Cat, node: (
-      <AttentionRow key={`rv-${c.id}`} onClick={() => setOpenCleaning(c.id)} name={`Conferir limpeza · ${c.bathroom.name} · ${all.find((k) => k.id === c.contract.id)?.company.name ?? c.contract.code}`}
-        detail={reviewDetail(c)} pills={<MarkPills c={c} />} />) })),
     ...badRatings.map((r) => ({ key: `r-${r.id}`, cat: "avaliacoes" as Cat, node: (
       <AttentionRow key={`r-${r.id}`} to="/avaliacoes" search={{ dias: 7, banheiro: r.bathroom.id }} name={`Avaliação ruim · ${r.bathroom.name}`}
         detail={`${r.problems.map((p) => RATING_PROBLEM_LABEL[p]).join(", ") || "Sem problema marcado"}${r.comment ? ` · “${r.comment}”` : ""} · ${r.company.name}`}
@@ -121,26 +106,18 @@ function PainelPage() {
     ...suspended.map((c) => ({ key: `s-${c.id}`, cat: "contratos" as Cat, node: (
       <AttentionRow key={c.id} to="/contratos/$id" params={{ id: String(c.id) }} name={c.name} detail={`${c.code} · ${c.company.name}`} pills={<Pill tone="warning">Suspenso</Pill>} />) })),
   ];
-  const cats = ([["chamados", "Chamados urgentes"], ["conferir", "Conferir"], ["avaliacoes", "Avaliações ruins"], ["empresas", "Empresas"], ["atrasadas", "Atrasadas"], ["contratos", "Contratos"]] as const)
+  const cats = ([["chamados", "Chamados urgentes"], ["avaliacoes", "Avaliações ruins"], ["empresas", "Empresas"], ["atrasadas", "Atrasadas"], ["contratos", "Contratos"]] as const)
     .map(([k, label]) => ({ k, label, n: rows.filter((r) => r.cat === k).length })).filter((c) => c.n > 0);
   const shown = cat ? rows.filter((r) => r.cat === cat) : rows;
-  const periodLabel = period === "hoje" ? "hoje" : "até agora";
 
   return (
     <div className="space-y-6">
       <PreviewBanner />
-      <Sheet open={openCleaning !== null} onOpenChange={(o) => { if (!o) setOpenCleaning(null); }}>
-        <SheetContent side="right" className="w-full overflow-y-auto sm:max-w-xl">
-          <SheetTitle className="sr-only">Conferir limpeza</SheetTitle>
-          <SheetDescription className="sr-only">Fotos, checklist e ações.</SheetDescription>
-          {openCleaning !== null && <CleaningDetail id={openCleaning} onClose={() => { setOpenCleaning(null); void qc.invalidateQueries({ queryKey: ["review"] }); }} />}
-        </SheetContent>
-      </Sheet>
       <PageHelp>
-        {readOnly ? "Os números mostram a meta atingida dos contratos que você acompanha. É só para leitura." : "Os números do topo mostram a meta atingida das limpezas."}{" "}
-        Extras aparecem à parte e não entram na meta. Use "Hoje" ou "Este mês" para trocar o período.
-        Meta diária: 1 limpeza por banheiro em cada dia de limpeza (dias da semana do contrato, sem feriados/folgas marcados). % da meta = executadas ÷ previstas até agora. Banheiros com falha = tiveram pelo menos 1 dia sem limpeza no período.
-        Em "Precisa de atenção" ficam só coisas de agora: limpezas atrasadas de hoje, chamados urgentes, limpezas marcadas para conferir (com o motivo), avaliações com nota 1–2 das últimas 24 horas, empresas sem fiscal e contratos parados. Números do mês ficam nos cartões do topo e em Relatórios.
+        {readOnly ? "Os números mostram os contratos que você acompanha. É só para leitura. " : ""}
+        Em "Este mês" os cartões mostram a meta por banheiro: Limpezas previstas = meta ajustada do mês (1 limpeza por dia de limpeza, ou a meta digitada no banheiro, menos os dias inativos: inativação, feriados e folgas). Todas as limpezas contam. Pendentes = meta ajustada − realizadas. % de cumprimento = realizadas ÷ meta ajustada.
+        A lista "Banheiros abaixo da meta" mostra primeiro quem está mais longe da meta. Em "Hoje" aparecem só as limpezas de hoje.
+        Em "Precisa de atenção" ficam só coisas de agora: limpezas atrasadas de hoje, chamados urgentes, avaliações com nota 1–2 das últimas 24 horas, empresas sem fiscal e contratos parados. Não existe aprovação posterior das limpezas.
       </PageHelp>
       <div className="flex flex-wrap items-end justify-between gap-3">
         <PageHeader title={readOnly ? "Painel do contrato" : "Painel"} subtitle="O que precisa da sua atenção agora." />
@@ -152,14 +129,27 @@ function PainelPage() {
         </div>}
       </div>
 
-      {numeros ? (
+      {numeros && period === "mes" ? (
+      <KpiGrid>
+        <KpiCard label="Banheiros ativos" tone="success" value={num(goals.isLoading, goals.isError, g?.active_today)} caption="hoje" to="/banheiros" />
+        <KpiCard label="Banheiros inativos" tone={g?.inactive_today ? "warning" : "neutral"} value={num(goals.isLoading, goals.isError, g?.inactive_today)} caption="hoje (inativados ou inativos por período)" />
+        <KpiCard label="Limpezas previstas" tone="info" value={num(goals.isLoading, goals.isError, g?.adjusted_goal)} caption="meta ajustada do mês" />
+        <KpiCard label="Realizadas" tone="info" value={num(goals.isLoading, goals.isError, g?.done)} caption="limpezas feitas no mês" />
+        <KpiCard label="Pendentes" tone={g?.pending ? "warning" : "success"} value={num(goals.isLoading, goals.isError, g?.pending)} caption="meta ajustada − realizadas" />
+        <KpiCard label="% de cumprimento" tone={goalTone(g?.attainment, goals.data?.period.ended ?? false)} value={num(goals.isLoading, goals.isError, pct(g?.attainment))}
+          caption={g ? `${g.done} de ${g.adjusted_goal} limpezas` : " "} />
+        <KpiCard label="Banheiros abaixo da meta" tone={g?.below ? "danger" : "success"} value={num(goals.isLoading, goals.isError, g?.below)} caption="ainda não cumpriram a meta do mês"
+          {...(relatorios ? { to: "/relatorios", search: { aba: "metas" } } : {})} />
+        <KpiCard label="Banheiros com meta cumprida" tone="success" value={num(goals.isLoading, goals.isError, g?.met)} caption={g ? `de ${g.bathrooms} banheiro${g.bathrooms === 1 ? "" : "s"}` : " "} />
+      </KpiGrid>
+      ) : numeros ? (
       <KpiGrid>
         <KpiCard label="% da meta" tone={complianceTone(attained, t?.target)} value={num(stats.isLoading, stats.isError, pct(attained))}
-          caption={t ? `${t.done} de ${t.expected} limpezas previstas ${periodLabel}` : " "} />
-        <KpiCard label="Limpezas pendentes" tone={td?.late_pending ? "warning" : "info"} value={num(todayStats.isLoading, todayStats.isError, td?.pending)}
-          caption={td ? `hoje · ${td.late_pending} atrasada${td.late_pending === 1 ? "" : "s"}` : " "} {...(readOnly || !limpeza ? {} : { to: "/pendencias" })} />
+          caption={t ? `${t.done} de ${t.expected} limpezas previstas hoje` : " "} />
+        <KpiCard label="Limpezas pendentes" tone={t?.late_pending ? "warning" : "info"} value={num(stats.isLoading, stats.isError, t?.pending)}
+          caption={t ? `hoje · ${t.late_pending} atrasada${t.late_pending === 1 ? "" : "s"}` : " "} {...(readOnly || !limpeza ? {} : { to: "/pendencias" })} />
         <KpiCard label="Banheiros com falha" tone={failures.length ? "danger" : "success"} value={num(stats.isLoading, stats.isError, failures.length)}
-          caption={`tiveram pelo menos 1 dia sem limpeza ${period === "hoje" ? "hoje" : "no mês"}`} />
+          caption="tiveram pelo menos 1 dia sem limpeza hoje" />
         <KpiCard label="Banheiros ativos" tone="neutral" value={num(active.isLoading, active.isError, active.data?.total)} caption="no seu escopo" to="/banheiros" />
       </KpiGrid>
       ) : (
@@ -184,8 +174,8 @@ function PainelPage() {
               ))}
             </div>
           )}
-          {stats.isLoading || contracts.isLoading || pendingToday.isLoading ? <SkeletonBlock label="Carregando…" />
-            : stats.isError || contracts.isError || pendingToday.isError ? <ErrorState message="Não foi possível carregar o painel." onRetry={() => { void stats.refetch(); void contracts.refetch(); void pendingToday.refetch(); }} />
+          {contracts.isLoading || pendingToday.isLoading ? <SkeletonBlock label="Carregando…" />
+            : contracts.isError || pendingToday.isError ? <ErrorState message="Não foi possível carregar o painel." onRetry={() => { void contracts.refetch(); void pendingToday.refetch(); }} />
             : (
               <AttentionList title="Precisa de atenção" count={shown.length}
                 empty={<p className="flex items-center justify-center gap-2 text-sm font-semibold text-success"><CheckCircle2 className="h-5 w-5" />Tudo em dia.</p>}
@@ -195,10 +185,27 @@ function PainelPage() {
             )}
         </div>
 
-        {numeros && <div>
+        {numeros && period === "mes" && <div>
+          {goals.isLoading ? <SkeletonBlock rows={4} /> : goals.isError ? <ErrorState message="Não foi possível carregar as metas do mês." onRetry={() => void goals.refetch()} /> : goals.data && (
+            <DataCard title="Banheiros abaixo da meta" actions={<span className="text-sm tabular-nums text-muted-foreground">{below.length}</span>}>
+              {below.length === 0 ? <p className="flex items-center justify-center gap-2 px-4 py-8 text-sm font-semibold text-success"><CheckCircle2 className="h-5 w-5" />Nenhum banheiro abaixo da meta.</p> : (
+                <ul className="divide-y">
+                  {below.slice(0, LIMIT).map((b) => (
+                    <AttentionRow key={b.bathroom.id} {...(relatorios ? { to: "/relatorios", search: { aba: "metas", banheiros: String(b.bathroom.id) } } : {})} name={b.bathroom.name}
+                      detail={`${b.done} de ${b.adjusted_goal} · faltam ${b.pending}`}
+                      progress={{ value: (b.attainment ?? 0) * 100, tone: GOAL_STATUS[b.status].tone }}
+                      pills={<Pill tone={GOAL_STATUS[b.status].tone}>{pct(b.attainment)}</Pill>} />
+                  ))}
+                </ul>
+              )}
+              {below.length > LIMIT && <p className="border-t px-4 py-3 text-sm text-muted-foreground">Mais {below.length - LIMIT}{relatorios ? <> em <Link to="/relatorios" search={{ aba: "metas" }} className="font-semibold text-primary hover:underline">Relatórios</Link></> : "."}</p>}
+            </DataCard>
+          )}
+        </div>}
+        {numeros && period === "hoje" && <div>
           {stats.isLoading ? <SkeletonBlock rows={4} /> : stats.data && (
-            <DataCard title="% da meta por contrato" actions={<span className="text-sm text-muted-foreground">{period === "hoje" ? "Hoje" : "Este mês"}</span>}>
-              {stats.data.by_contract.length === 0 ? <p className="px-4 py-8 text-center text-sm text-muted-foreground">Nenhum contrato ativo com limpezas no período.</p> : (
+            <DataCard title="% da meta por contrato" actions={<span className="text-sm text-muted-foreground">Hoje</span>}>
+              {stats.data.by_contract.length === 0 ? <p className="px-4 py-8 text-center text-sm text-muted-foreground">Nenhum contrato ativo com limpezas hoje.</p> : (
                 <ul className="divide-y">
                   {[...stats.data.by_contract].sort((a, b) => (goalSummary(a).attained ?? 1) - (goalSummary(b).attained ?? 1)).map((c) => (
                     <AttentionRow key={c.contract.id} to="/contratos/$id" params={{ id: String(c.contract.id) }} name={c.contract.name}

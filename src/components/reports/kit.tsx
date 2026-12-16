@@ -3,7 +3,7 @@ import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Lock, Printer } from "lucide-react";
 import { closeMonth, listClosings, reopenMonth } from "@/lib/endpoints";
-import type { Closing, StatTotals } from "@/lib/types";
+import type { Closing, GoalStatus, StatTotals } from "@/lib/types";
 import { goalSummary, realizedSummary } from "@/lib/format";
 import { DataCard, ErrorState, KpiCard, KpiGrid, Pill, SkeletonBlock, type Tone } from "@/components/ui-kit";
 import { ConfirmDialog, ReasonDialog, useAction } from "@/components/contracts/kit";
@@ -14,6 +14,13 @@ export const pct = (v: number | null | undefined) => (v === null || v === undefi
 /** Meta vem do contrato (t.target, 0–1). Atingiu = ok; até 15 pontos abaixo = atenção; mais que isso = perigo. */
 export const complianceTone = (v: number | null | undefined, target = 0.95): Tone => (v === null || v === undefined ? "neutral" : v < target - 0.15 ? "danger" : v < target ? "warning" : "success");
 export const metGoal = (v: number | null | undefined, target = 0.95) => v !== null && v !== undefined && v >= target;
+/** Situação da meta de um banheiro (GET /goals). */
+export const GOAL_STATUS: Record<GoalStatus, { label: string; tone: Tone }> = {
+  met: { label: "Cumprida", tone: "success" }, in_progress: { label: "Em andamento", tone: "info" },
+  not_met: { label: "Não cumprida", tone: "danger" }, no_goal: { label: "Sem meta", tone: "neutral" },
+};
+/** Cor do % de cumprimento da meta: cumprida = ok; período em andamento = informação; período encerrado sem cumprir = perigo. */
+export const goalTone = (v: number | null | undefined, ended: boolean): Tone => (v === null || v === undefined ? "neutral" : v >= 1 ? "success" : ended ? "danger" : "info");
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 export const MONTHS = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
 export const monthLabel = (m: string) => { const [y, mo] = m.split("-").map(Number); return `${MONTHS[mo! - 1]} de ${y}`; };

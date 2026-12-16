@@ -74,6 +74,8 @@ export function cleaningView(d: MockDb, c: PvCleaning) {
     user: { id: c.user_id, name: u?.name ?? "—" },
     link: c.task_id ? { kind: "task", task_id: c.task_id, shift: shift ?? undefined } : { kind: "extra" },
     registered_at: c.registered_at, client_finished_at: c.client_finished_at,
+    // dados de exemplo antigos não têm check-in: simula alguns minutos antes da conclusão
+    started_at: c.started_at === undefined ? new Date(new Date(c.client_finished_at).getTime() - (5 + (c.id % 10)) * 60000).toISOString() : c.started_at,
     done_shift: shiftAt(new Date(c.client_finished_at)),
     marks, status: c.status, cancel_reason: c.cancel_reason ?? undefined,
     photo_before_url: c.photo_before && !c.photo_deleted_at ? photoSvg("Foto antes") : undefined,
@@ -219,12 +221,13 @@ export function handlePreview(method: string, path: string, query: URLSearchPara
       if (Array.isArray(raw)) answers = raw as typeof answers;
     } catch { /* inválido = vazio */ }
     const valid = (a: unknown) => a === "ok" || a === "not_ok" || a === "na";
-    if (items.some((i) => !answers.some((a) => a.item_id === i.id && valid(a.answer)))) fields["checklist"] = "Responda todos os itens do checklist.";
     if (Object.keys(fields).length) return err(422, "validation_failed", "Confira os campos destacados.", fields);
 
     // hora oficial = servidor; o vínculo usa a hora em que a pessoa terminou (se for plausível)
     const clientRaw = typeof body["client_finished_at"] === "string" ? new Date(body["client_finished_at"]) : null;
     const client = clientRaw && !Number.isNaN(clientRaw.getTime()) && clientRaw <= now && now.getTime() - clientRaw.getTime() < 24 * 3600000 ? clientRaw : now;
+    const startRaw = typeof body["client_started_at"] === "string" ? new Date(body["client_started_at"]) : null;
+    const started = startRaw && !Number.isNaN(startRaw.getTime()) && startRaw <= client ? startRaw.toISOString() : null;
     const offline = body["queued"] === "1" || body["queued"] === true || now.getTime() - client.getTime() > 5 * 60000;
     const date = opDate(client);
     if (isClosed(p, c.id, date)) return err(409, "conflict", "O mês desta limpeza já foi fechado. Não dá para lançar limpezas nele.");
@@ -235,12 +238,13 @@ export function handlePreview(method: string, path: string, query: URLSearchPara
     const task = pending.find((t) => t.shift === shiftNow) ?? pending[0] ?? null;
     const row: PvCleaning = {
       id: p.cleanings.reduce((m, x) => Math.max(m, x.id), 0) + 1, bathroom_id: b.id, contract_id: c.id, user_id: me.id,
-      task_id: task?.id ?? null, registered_at: now.toISOString(), client_finished_at: client.toISOString(),
+      task_id: task?.id ?? null, registered_at: now.toISOString(), client_finished_at: client.toISOString(), started_at: started,
       offline, out_of_shift: !!task && task.shift !== shiftNow,
       photo_before: before, photo_after: after,
-      checklist: items.sort((a, z) => a.position - z.position).map((i) => {
-        const a = answers.find((x) => x.item_id === i.id)!;
-        return { item_id: i.id, label: i.label, answer: a.answer, open_ticket: a.answer === "not_ok" && !!a.open_ticket };
+      // o checklist pode vir incompleto: só os itens respondidos ficam gravados
+      checklist: items.sort((a, z) => a.position - z.position).flatMap((i) => {
+        const a = answers.find((x) => x.item_id === i.id && valid(x.answer));
+        return a ? [{ item_id: i.id, label: i.label, answer: a.answer, open_ticket: a.answer === "not_ok" && !!a.open_ticket }] : [];
       }),
       notes: typeof body["notes"] === "string" && body["notes"].trim() ? body["notes"].trim() : null,
       status: "valid", cancel_reason: null, idempotency_key: key, reviewed_by: null, reviewed_at: null, review_outcome: null,

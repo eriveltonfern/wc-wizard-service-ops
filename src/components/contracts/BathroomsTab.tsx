@@ -87,7 +87,7 @@ export function BathroomsTab({ contract: c, ctx }: { contract: ContractDetail; c
                             <DropdownMenuItem className="min-h-11" onSelect={() => void toggle.run(b)}>{b.status === "active" ? "Inativar" : "Reativar"}</DropdownMenuItem>
                             <DropdownMenuItem className="min-h-11" onSelect={() => setDlg({ kind: "qr", b })}>Gerar novo QR</DropdownMenuItem>
                             {b.status === "active" && <DropdownMenuItem asChild className="min-h-11"><Link to="/etiquetas" search={{ contrato: c.id, banheiro: b.id }}>Imprimir etiqueta</Link></DropdownMenuItem>}
-                            <DropdownMenuItem className="min-h-11" onSelect={() => setDlg({ kind: "periods", b })}>Interdições</DropdownMenuItem>
+                            <DropdownMenuItem className="min-h-11" onSelect={() => setDlg({ kind: "periods", b })}>Inativar por período</DropdownMenuItem>
                             <DropdownMenuItem className="min-h-11" onSelect={() => setDlg({ kind: "transfer", b })}>Transferir</DropdownMenuItem>
                             <DropdownMenuItem className="min-h-11 text-danger" onSelect={() => setDlg({ kind: "delete", b })}>Excluir</DropdownMenuItem>
                           </DropdownMenuContent>
@@ -118,6 +118,7 @@ export function BathroomForm({ contract: c, bathroom: b, onClose }: { contract: 
     own: b ? hasOwnPlan(b) : false,
     cpd: String(b?.effective_plan.cleanings_per_day ?? c.rules.default_cleanings_per_day),
     weekdays: b?.effective_plan.weekdays ?? c.rules.default_weekdays,
+    goal: b?.monthly_goal != null ? String(b.monthly_goal) : "",
   });
   const [newLoc, setNewLoc] = useState<string | null>(null);
   const addLoc = useAction(() => createLocation(c.id, { name: newLoc ?? "" }),
@@ -126,6 +127,7 @@ export function BathroomForm({ contract: c, bathroom: b, onClose }: { contract: 
     const input = {
       name: f.name, kind: f.kind, floor: f.floor, notes: f.notes, location_id: f.location_id ? Number(f.location_id) : null,
       cleanings_per_day: f.own ? Number(f.cpd) : null, weekdays: f.own ? f.weekdays : null,
+      monthly_goal: f.goal.trim() ? Number(f.goal) : null,
     };
     return b ? updateBathroom(b.id, input) : createBathroom(c.id, input);
   }, { success: b ? "Banheiro atualizado." : "Banheiro cadastrado.", onSuccess: onClose });
@@ -166,6 +168,9 @@ export function BathroomForm({ contract: c, bathroom: b, onClose }: { contract: 
         <Field label="Andar (opcional)" id="b_floor" error={e["floor"]}><Input id="b_floor" className="h-11" value={f.floor} onChange={(ev) => setF({ ...f, floor: ev.target.value })} /></Field>
       </div>
       <Field label="Observações (opcional)" id="b_notes" error={e["notes"]}><Textarea id="b_notes" rows={2} value={f.notes} onChange={(ev) => setF({ ...f, notes: ev.target.value })} /></Field>
+      <Field label="Meta do mês (limpezas)" id="b_goal" error={e["monthly_goal"]} hint="Vazio = calculada: 1 por dia de limpeza do mês">
+        <Input id="b_goal" type="number" inputMode="numeric" min={1} className="h-11 w-40" value={f.goal} onChange={(ev) => setF({ ...f, goal: ev.target.value })} />
+      </Field>
       <div className="space-y-3 rounded-md border p-3">
         <div className="flex items-center gap-3">
           <Switch id="b_own" checked={f.own} onCheckedChange={(v) => setF({ ...f, own: v })} />
@@ -218,35 +223,35 @@ export function DeleteBathroom({ b, onClose, onDeleted }: { b: Bathroom; onClose
 export function PeriodsDialog({ b, onClose }: { b: Bathroom; onClose: () => void }) {
   const detail = useQuery({ queryKey: ["bathroom", b.id], queryFn: () => getBathroom(b.id) });
   const [f, setF] = useState({ starts_on: todayIso(), ends_on: todayIso(), reason: "" });
-  const add = useAction(() => createStatusPeriod(b.id, f), { success: "Interdição registrada.", onSuccess: () => setF({ starts_on: todayIso(), ends_on: todayIso(), reason: "" }) });
-  const del = useAction((id: number) => deleteStatusPeriod(id), { success: "Interdição removida." });
+  const add = useAction(() => createStatusPeriod(b.id, f), { success: "Inativação registrada.", onSuccess: () => setF({ starts_on: todayIso(), ends_on: todayIso(), reason: "" }) });
+  const del = useAction((id: number) => deleteStatusPeriod(id), { success: "Inativação removida." });
   const periods = detail.data?.status_periods ?? [];
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-lg">
-        <DialogHeader><DialogTitle>Interdições · {b.name}</DialogTitle><DialogDescription>Períodos em que o banheiro fica fora de uso.</DialogDescription></DialogHeader>
-        {detail.isLoading ? <LoadingBlock /> : periods.length === 0 ? <p className="text-sm text-muted-foreground">Nenhuma interdição registrada.</p> : (
+        <DialogHeader><DialogTitle>Inativar por período · {b.name}</DialogTitle><DialogDescription>Períodos em que o banheiro fica inativo. Esses dias saem da meta do mês.</DialogDescription></DialogHeader>
+        {detail.isLoading ? <LoadingBlock /> : periods.length === 0 ? <p className="text-sm text-muted-foreground">Nenhuma inativação registrada.</p> : (
           <ul className="divide-y rounded-md border">
             {periods.map((p) => (
               <li key={p.id} className="flex items-center justify-between gap-2 px-3 py-2">
                 <div><p className="text-sm font-medium text-foreground">{fmtPeriod(p.starts_on, p.ends_on)}</p><p className="text-xs text-muted-foreground">{p.reason}</p></div>
-                <Button size="icon" variant="ghost" className="h-11 w-11 text-danger" aria-label="Remover interdição" disabled={del.pending} onClick={() => void del.run(p.id)}><Trash2 className="h-4 w-4" /></Button>
+                <Button size="icon" variant="ghost" className="h-11 w-11 text-danger" aria-label="Remover inativação" disabled={del.pending} onClick={() => void del.run(p.id)}><Trash2 className="h-4 w-4" /></Button>
               </li>
             ))}
           </ul>
         )}
         <form className="space-y-3 border-t pt-4" onSubmit={(e) => { e.preventDefault(); void add.run(); }}>
-          <h3 className="font-semibold text-foreground">Registrar interdição</h3>
+          <h3 className="font-semibold text-foreground">Registrar inativação</h3>
           <div className="grid gap-3 sm:grid-cols-2">
-            <Field label="Início" id="sp_start" error={add.fields["starts_on"]}><DateInput id="sp_start" value={f.starts_on} onChange={(v) => setF({ ...f, starts_on: v })} /></Field>
-            <Field label="Fim" id="sp_end" error={add.fields["ends_on"]}><DateInput id="sp_end" value={f.ends_on} onChange={(v) => setF({ ...f, ends_on: v })} /></Field>
+            <Field label="Data inicial" id="sp_start" error={add.fields["starts_on"]}><DateInput id="sp_start" value={f.starts_on} onChange={(v) => setF({ ...f, starts_on: v })} /></Field>
+            <Field label="Data final" id="sp_end" error={add.fields["ends_on"]}><DateInput id="sp_end" value={f.ends_on} onChange={(v) => setF({ ...f, ends_on: v })} /></Field>
           </div>
           <Field label="Motivo" id="sp_reason" error={add.fields["reason"]}><Input id="sp_reason" className="h-11" value={f.reason} onChange={(e) => setF({ ...f, reason: e.target.value })} /></Field>
           {add.error && Object.keys(add.fields).length === 0 && <FormError error={add.error} />}
           <FormError error={del.error} />
           <div className="flex justify-end gap-2">
             <Button type="button" variant="outline" className="min-h-11" onClick={onClose}>Fechar</Button>
-            <PendingButton type="submit" pending={add.pending}>Registrar interdição</PendingButton>
+            <PendingButton type="submit" pending={add.pending}>Inativar por período</PendingButton>
           </div>
         </form>
       </DialogContent>

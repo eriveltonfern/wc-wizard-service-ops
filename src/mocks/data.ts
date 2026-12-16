@@ -16,6 +16,7 @@ export type DbLocation = { id: number; contract_id: number; name: string; status
 export type DbBathroom = {
   id: number; contract_id: number; location_id: number | null; name: string; qr_token: string; kind: BathroomKind;
   floor: string | null; notes: string | null; cleanings_per_day: number | null; weekdays: number[] | null; status: "active" | "inactive";
+  monthly_goal?: number | null;
 };
 export type DbStatusPeriod = { id: number; bathroom_id: number; starts_on: string; ends_on: string; reason: string };
 export type DbTeam = { id: number; contract_id: number; kind: TeamKind; name: string; shift: string | null; status: "active" | "inactive" };

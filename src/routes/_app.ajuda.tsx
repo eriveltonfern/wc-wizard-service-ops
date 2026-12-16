@@ -19,7 +19,7 @@ export const Route = createFileRoute("/_app/ajuda")({
 });
 
 const about: Record<string, string> = {
-  "/painel": "Em 'Precisa de atenção' ficam só coisas de agora: limpezas atrasadas de hoje, chamados urgentes, limpezas marcadas para conferir (com o motivo), avaliações com nota 1–2 das últimas 24 horas, empresas sem fiscal e contratos parados. Números do mês ficam nos cartões do topo e em Relatórios.",
+  "/painel": "Em 'Precisa de atenção' ficam só coisas de agora: limpezas atrasadas de hoje, chamados urgentes, avaliações com nota 1–2 das últimas 24 horas, empresas sem fiscal e contratos parados. Os cartões do topo mostram a meta do mês por banheiro; o detalhe fica em Relatórios → Metas por banheiro.",
   "/contratos": "Contratos, com banheiros, equipes e regras.",
   "/banheiros": "Busca de qualquer banheiro e seu QR.",
   "/empresas": "Empresas contratantes e seus fiscais.",
@@ -50,11 +50,14 @@ function AjudaPage() {
       </DataCard>
       <DataCard title="Regras do sistema">
         <ul className="list-disc space-y-1.5 py-3 pl-9 pr-4 text-sm text-ink">
-          <li>Extras aparecem à parte e não entram na meta.</li>
-          <li>Meta diária: 1 limpeza por banheiro em cada dia de limpeza (dias da semana do contrato, sem feriados/folgas marcados). % da meta = executadas ÷ previstas até agora. Banheiros com falha = tiveram pelo menos 1 dia sem limpeza no período.</li>
-          <li>No prazo = limpeza feita no dia, em qualquer horário.</li>
-          <li>Não feita = o dia passou sem nenhuma limpeza naquele banheiro. A limpeza do dia seguinte não compensa a do dia anterior.</li>
-          <li>A partir da 2ª limpeza no mesmo dia, conta como Extra.</li>
+          <li>Meta por banheiro: cada banheiro tem a sua meta do mês. Meta inicial = 1 limpeza por dia de limpeza do mês, ou a quantidade digitada no cadastro do banheiro (campo "Meta do mês").</li>
+          <li>Meta ajustada = meta inicial − dias inativos. Dia inativo = banheiro inativado, "Inativar por período" (data inicial, data final e motivo), feriado ou folga marcados no contrato.</li>
+          <li>Todas as limpezas contam para a meta, inclusive a 2ª do mesmo dia. Pendentes = meta ajustada − realizadas. % de cumprimento = realizadas ÷ meta ajustada.</li>
+          <li>Situação da meta: Cumprida, Em andamento (o período ainda não acabou), Não cumprida ou Sem meta.</li>
+          <li>Não existe aprovação posterior: a limpeza vale assim que é registrada. A marca "Enviado sem internet" é só informativa e aparece no detalhe da limpeza.</li>
+          <li>No checklist não é obrigatório responder todos os itens. Os itens sem resposta não aparecem no registro.</li>
+          <li>Cada limpeza guarda o check-in (hora em que o registro foi aberto) e a conclusão (hora do envio).</li>
+          <li>Excel: em Relatórios → Metas por banheiro, "Exportar Excel" baixa a planilha com os mesmos filtros da tela.</li>
           <li>O turno mostra só em que período a limpeza foi feita.</li>
           <li>As fotos das limpezas e dos chamados ficam guardadas por 60 dias. Depois disso só a imagem é apagada; a limpeza, o checklist, quem fez e a hora continuam no histórico. Fotos de uma limpeza feita hoje ficam disponíveis até {until}.</li>
           <li>O QR da etiqueta serve só para os usuários avaliarem o banheiro. A limpeza escolhe o banheiro pela lista do dia ou pela busca.</li>

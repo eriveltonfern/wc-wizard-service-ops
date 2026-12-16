@@ -1,4 +1,4 @@
-// Detalhe de uma limpeza (fotos, checklist, marcas). Usado na Conferência e no Histórico (só leitura).
+// Detalhe de uma limpeza (fotos, checklist, marcas só informativas). Usado no Histórico (só leitura).
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { CheckCircle2, PencilLine } from "lucide-react";
@@ -71,6 +71,7 @@ export function CleaningDetail({ id, onClose, readOnly }: { id: number; onClose:
         <h2 className="text-lg font-extrabold text-ink">{c.bathroom.name}</h2>
         <p className="text-sm text-muted-foreground">{c.location ? `${c.location} · ` : ""}{c.user.name}</p>
         <p className="text-sm tabular-nums text-muted-foreground">{timeLine(c)}</p>
+        {c.started_at && <p className="text-sm font-semibold tabular-nums text-ink">Check-in {fmtTime(c.started_at)} · Conclusão {fmtTime(c.client_finished_at)}</p>}
         <div className="mt-2 flex flex-wrap gap-1.5">
           <MarkPills c={c} hideOutOfShift />
           <Pill tone="neutral">{doneShiftLabel[c.done_shift]}</Pill>
@@ -90,6 +91,7 @@ export function CleaningDetail({ id, onClose, readOnly }: { id: number; onClose:
       <section className="rounded-[10px] border bg-card">
         <h3 className="border-b px-4 py-3 text-base font-bold text-ink">Checklist</h3>
         <ul className="divide-y">
+          {c.checklist.length === 0 && <li className="px-4 py-2.5 text-sm text-muted-foreground">Nenhum item respondido.</li>}
           {c.checklist.map((i) => (
             <li key={i.item_id} className="flex items-center justify-between gap-2 px-4 py-2.5 text-sm">
               <span className="text-ink">{i.label}</span>

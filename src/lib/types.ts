@@ -75,6 +75,8 @@ export type Bathroom = {
   name: string; qr_token: string; kind: BathroomKind; floor?: string | undefined; notes?: string | undefined;
   cleanings_per_day?: number | undefined; weekdays?: number[] | undefined;
   effective_plan: { cleanings_per_day: number; weekdays: number[] };
+  /** Meta do mês digitada (limpezas). null = calculada: 1 por dia de limpeza do mês. */
+  monthly_goal?: number | null | undefined;
   status: string;
 };
 export type StatusPeriod = { id: number; bathroom_id: number; starts_on: ISODate; ends_on: ISODate; reason: string };
@@ -82,6 +84,7 @@ export type BathroomDetail = Bathroom & { status_periods: StatusPeriod[] };
 export type BathroomInput = {
   name: string; location_id?: number | null | undefined; kind: string; floor?: string | undefined; notes?: string | undefined;
   cleanings_per_day?: number | null | undefined; weekdays?: number[] | null | undefined;
+  monthly_goal?: number | null | undefined;
 };
 export type QrLookup = { bathroom_id: number; contract_id: number; name: string; status: string };
 export type Label = { bathroom_id: number; name: string; location?: string | undefined; url: string };
@@ -124,6 +127,8 @@ export type Cleaning = {
   user: { id: number; name: string };
   link: { kind: "task"; task_id: string; shift?: Shift | undefined } | { kind: "extra" };
   registered_at: string; client_finished_at: string; done_shift: Shift;
+  /** Check-in: momento em que a tela de registro foi aberta. */
+  started_at?: string | null | undefined;
   marks: CleaningMark[]; status: "valid" | "cancelled"; cancel_reason?: string | undefined;
   photo_before_url?: string | undefined; photo_after_url?: string | undefined;
   /** Fotos guardadas por 60 dias: depois disso só a imagem é apagada. */
@@ -158,6 +163,7 @@ export type CleaningInput = {
   photo_before?: Blob | null | undefined; photo_after?: Blob | null | undefined;
   checklist: { item_id: number; answer: ChecklistAnswer; open_ticket?: boolean | undefined }[];
   notes?: string | undefined;
+  client_started_at?: string | undefined;
   client_finished_at: string; idempotency_key: string; queued?: boolean | undefined;
 };
 
@@ -246,3 +252,30 @@ export type RatingSummary = {
   worst: { bathroom: { id: number; name: string }; company: { id: number; name: string }; average: number; count: number }[];
 };
 export type RatingList = { rows: Rating[]; summary: RatingSummary };
+
+// ---------- Metas por banheiro (GET /goals) ----------
+export type GoalStatus = "met" | "in_progress" | "not_met" | "no_goal";
+export type GoalCleaning = {
+  id: number; date: ISODate; started_time: string | null; finished_time: string | null;
+  user: { id: number; name: string } | string | null; checklist: { answered: number; total: number };
+  status: "valid" | "cancelled"; cancel_reason?: string | null | undefined; day_state?: string | null | undefined; notes?: string | null | undefined;
+};
+export type GoalBathroom = {
+  bathroom: { id: number; name: string; location?: string | null | undefined };
+  company: { id: number; name: string }; contract: { id: number; code: string; name: string };
+  state_today: "active" | "inactive"; goal_source: "typed" | "calculated"; cleanings_per_day: number;
+  initial_goal: number; inactive_days: number; inactive_dates: { date: ISODate; reason: string }[]; adjusted_goal: number;
+  done: number; cleaning_dates: ISODate[]; missed_dates: ISODate[]; pending: number; attainment: number | null; status: GoalStatus;
+  cleanings?: GoalCleaning[] | undefined;
+};
+export type GoalsSummary = {
+  bathrooms: number; active_today: number; inactive_today: number; initial_goal: number; inactive_days: number; adjusted_goal: number;
+  done: number; pending: number; met: number; below: number; attainment: number | null;
+};
+export type Goals = { period: { from: ISODate; to: ISODate; today: ISODate; ended: boolean }; summary: GoalsSummary; bathrooms: GoalBathroom[] };
+export type GoalsFilter = {
+  month?: string | undefined; from?: ISODate | undefined; to?: ISODate | undefined; company_id?: number | undefined; contract_id?: number | undefined;
+  /** Lista separada por vírgula: "1,2,3". */
+  bathroom_ids?: string | undefined; user_id?: number | undefined; bathroom_state?: "active" | "inactive" | undefined;
+  cleaning_status?: "valid" | "cancelled" | "all" | undefined; detail?: 1 | undefined;
+};

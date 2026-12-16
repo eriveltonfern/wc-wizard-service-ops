@@ -5,7 +5,7 @@ import type { MockDb, DbBathroom, DbContract } from "../data";
 export type Answer = "ok" | "not_ok" | "na";
 export type PvCleaning = {
   id: number; bathroom_id: number; contract_id: number; user_id: number; task_id: string | null;
-  registered_at: string; client_finished_at: string; offline: boolean; out_of_shift: boolean;
+  registered_at: string; client_finished_at: string; offline: boolean; out_of_shift: boolean; started_at?: string | null;
   photo_before: string | null; photo_after: string | null;
   checklist: { item_id: number; label: string; answer: Answer; open_ticket: boolean }[];
   notes: string | null;
@@ -59,7 +59,7 @@ export const opDate = (t: Date) => (t.getHours() < 6 ? addDays(iso(t), -1) : iso
 export const shiftWindow = (date: string, s: ShiftKey) => [atHour(date, SHIFT_HOURS[s][0]), atHour(date, SHIFT_HOURS[s][1])] as const;
 export const dayClose = (date: string) => atHour(date, 30);
 export const shiftAt = (t: Date): ShiftKey => { const h = t.getHours(); return h >= 6 && h < 12 ? "manha" : h >= 12 && h < 18 ? "tarde" : "noite"; };
-const weekday = (date: string) => ((atHour(date, 12).getDay() + 6) % 7) + 1; // 1 = segunda ... 7 = domingo
+export const weekday = (date: string) => ((atHour(date, 12).getDay() + 6) % 7) + 1; // 1 = segunda ... 7 = domingo
 const isCurrent = (r: { starts_on: string; ends_on: string | null }, on: string) => r.starts_on <= on && (r.ends_on === null || r.ends_on >= on);
 
 // ---------- tarefas (calculadas do plano efetivo) ----------

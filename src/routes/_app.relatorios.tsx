@@ -13,16 +13,17 @@ import { DataCard, EmptyState, ErrorState, Pill, SkeletonBlock } from "@/compone
 import { PreviewBanner } from "@/components/field/kit";
 import { ClosingPanel, ComplianceKpis, PrintButton, complianceTone, metGoal, pct } from "@/components/reports/kit";
 import { FilterBar, type FilterSearch, filterKeys, parseFilters, periodText, toStatsFilter, useFilterOptions } from "@/components/reports/filters";
+import { ExportGoalsButton, GoalsTab, type GoalsSearch, goalsPeriodText, parseGoalsSearch, toGoalsFilter } from "@/components/reports/GoalsTab";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
-type Tab = "geral" | "empresas" | "banheiros" | "pessoas" | "fechamento";
-type Search = FilterSearch & { aba?: Tab | undefined };
-const TABS: [Tab, string][] = ([["geral", "Visão geral"], ["empresas", "Empresas e contratos"], ["banheiros", "Banheiros"], ["pessoas", "Funcionários"], ["fechamento", "Fechamento do mês"]] as [Tab, string][]).filter(([k]) => k !== "fechamento" || isModuleOn("fechamento"));
+type Tab = "metas" | "geral" | "empresas" | "banheiros" | "pessoas" | "fechamento";
+type Search = GoalsSearch & { aba?: Tab | undefined };
+const TABS: [Tab, string][] = ([["metas", "Metas por banheiro"], ["geral", "Visão geral"], ["empresas", "Empresas e contratos"], ["banheiros", "Banheiros"], ["pessoas", "Funcionários"], ["fechamento", "Fechamento do mês"]] as [Tab, string][]).filter(([k]) => k !== "fechamento" || isModuleOn("fechamento"));
 
 export const Route = createFileRoute("/_app/relatorios")({
   validateSearch: (s: Record<string, unknown>): Search => {
-    const out: Search = parseFilters(s);
+    const out: Search = { ...parseFilters(s), ...parseGoalsSearch(s) };
     if (TABS.some(([k]) => k === s["aba"])) out.aba = s["aba"] as Tab;
     return out;
   },
@@ -43,9 +44,9 @@ function RelatoriosPage() {
   const search = Route.useSearch();
   const navigate = useNavigate({ from: "/relatorios" });
   const set = (p: Partial<Search>) => void navigate({ search: { ...search, ...p }, replace: true });
-  const tab = search.aba ?? "geral";
+  const tab = search.aba ?? "metas";
   const filter = toStatsFilter(search);
-  const q = useQuery({ queryKey: ["stats", filter], queryFn: () => getStats(filter) });
+  const q = useQuery({ queryKey: ["stats", filter], queryFn: () => getStats(filter), enabled: tab !== "metas" });
   const o = useFilterOptions(search);
   const scopeText = [o.companies.find((c) => c.id === search.empresa)?.name, o.allContracts.find((c) => c.id === search.contrato)?.code].filter(Boolean).join(" · ") || "Todas as empresas";
 
@@ -56,22 +57,21 @@ function RelatoriosPage() {
         <PageHelp>
           1) Escolha o período e, se quiser, a empresa, o contrato, o banheiro ou o funcionário — os filtros se combinam. 2) Escolha a visão nas abas.
           Clique numa linha para aprofundar: a empresa vira filtro, depois o contrato, depois o banheiro. "Ver no histórico" abre as limpezas com os mesmos filtros.
-          Os números são os mesmos do Painel e do Histórico.
-          Meta diária: 1 limpeza por banheiro em cada dia de limpeza (dias da semana do contrato, sem feriados/folgas marcados). % da meta = executadas ÷ previstas até agora. Banheiros com falha = tiveram pelo menos 1 dia sem limpeza no período.
+          Em "Metas por banheiro": Meta inicial = 1 limpeza por dia de limpeza do mês (ou a meta digitada no banheiro). Meta ajustada = meta inicial − dias inativos (inativação, banheiro inativado, feriados e folgas). Todas as limpezas contam. Pendentes = meta ajustada − realizadas. % = realizadas ÷ meta ajustada.
+          Clique num banheiro da tabela para ver as datas das limpezas, os dias sem limpeza e os dias inativos. "Exportar Excel" baixa a planilha com os mesmos filtros.
         </PageHelp>
       </div>
       <div className="flex flex-wrap items-end justify-between gap-3">
-        <PageHeader title="Relatórios" subtitle={`${periodText(search)} · ${scopeText}`} />
+        <PageHeader title="Relatórios" subtitle={`${tab === "metas" ? goalsPeriodText(search) : periodText(search)} · ${scopeText}`} />
         <div className="flex flex-wrap gap-2 print:hidden">
           {isModuleOn("historico") && <Button asChild variant="outline" className="min-h-10">
             <Link to="/historico" search={{ ...filterKeys(search), periodo: search.periodo ?? "30d" }}><History className="h-4 w-4" />Ver no histórico</Link>
           </Button>}
-          <Button variant="outline" className="min-h-10" disabled title="Disponível quando os dados reais existirem"><Download className="h-4 w-4" />Baixar Excel</Button>
+          {tab === "metas" ? <ExportGoalsButton filter={toGoalsFilter(search)} />
+            : <Button variant="outline" className="min-h-10" disabled title="Disponível quando os dados reais existirem"><Download className="h-4 w-4" />Baixar Excel</Button>}
           <PrintButton />
         </div>
       </div>
-
-      <FilterBar search={search} onChange={set} />
 
       <div role="tablist" aria-label="Visão do relatório" className="flex gap-1 overflow-x-auto rounded-lg bg-secondary p-1 print:hidden">
         {TABS.map(([k, label]) => (
@@ -80,7 +80,9 @@ function RelatoriosPage() {
         ))}
       </div>
 
-      {tab === "fechamento" ? (
+      {tab !== "metas" && <FilterBar search={search} onChange={set} />}
+
+      {tab === "metas" ? <GoalsTab search={search} onChange={set} /> : tab === "fechamento" ? (
         search.contrato ? <ClosingPanel contractId={search.contrato} />
           : <DataCard title="Escolha o contrato para fechar o mês">
               <ul className="divide-y">

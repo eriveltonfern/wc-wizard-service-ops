@@ -15,14 +15,14 @@ const base = (extra: Record<string, unknown> = {}) => ({
   client_finished_at: new Date().toISOString(), idempotency_key: crypto.randomUUID(), ...extra,
 });
 
-it("foto antes obrigatória e checklist completo são exigidos; foto depois opcional pode faltar", () => {
+it("foto antes obrigatória é exigida; checklist pode ficar incompleto; foto depois opcional pode faltar", () => {
   resetMockDb();
   const semFoto = r("POST", "/cleanings", form(base({ photo_before: undefined })));
   expect(semFoto.status).toBe(422);
   expect(semFoto.body.error.fields.photo_before).toMatch(/obrigatória/);
   const incompleto = r("POST", "/cleanings", form(base({ checklist: all(1).slice(1) })));
-  expect(incompleto.status).toBe(422);
-  expect(incompleto.body.error.fields.checklist).toBe("Responda todos os itens do checklist.");
+  expect(incompleto.status).toBe(201);
+  expect(incompleto.body.data.cleaning.checklist).toHaveLength(all(1).length - 1);
   const okSemDepois = r("POST", "/cleanings", form(base()));
   expect(okSemDepois.status).toBe(201);
 });

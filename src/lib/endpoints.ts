@@ -121,6 +121,7 @@ export function createCleaning(input: CleaningInput) {
   if (input.photo_after) f.set("photo_after", input.photo_after, "depois.jpg");
   f.set("checklist", JSON.stringify(input.checklist));
   if (input.notes) f.set("notes", input.notes);
+  if (input.client_started_at) f.set("client_started_at", input.client_started_at);
   f.set("client_finished_at", input.client_finished_at);
   f.set("idempotency_key", input.idempotency_key);
   if (input.queued) f.set("queued", "1");
@@ -192,3 +193,8 @@ export const listDaysOff = (contractId: number) => api.get<import("./types").Day
 export const addDayOff = (contractId: number, body: { date: string; reason?: string }) => api.post<import("./types").DayOff>(`/contracts/${contractId}/days-off`, body);
 export const addDayOffAll = (body: { date: string; reason?: string }) => api.post<{ created: number; date: string }>("/days-off", { ...body, all: true });
 export const deleteDayOff = (id: number) => api.delete<void>(`/days-off/${id}`);
+
+// ---------- metas por banheiro ----------
+export const getGoals = (f?: import("./types").GoalsFilter) => api.get<import("./types").Goals>(`/goals${qs(f)}`);
+/** Planilha .xlsx com os mesmos filtros de getGoals. */
+export const exportGoals = (f?: import("./types").GoalsFilter) => api.download(`/goals/export${qs(f)}`, "metas-por-banheiro.xlsx");

@@ -1,8 +1,8 @@
 import { Link, createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { BarChart3, History, X } from "lucide-react";
-import { listAudit, listCleaningHistory } from "@/lib/endpoints";
-import { fmtDate, goalSummary } from "@/lib/format";
+import { getGoals, listAudit, listCleaningHistory } from "@/lib/endpoints";
+import { fmtDate } from "@/lib/format";
 import type { HistorySituation } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { PageHeader, PageHelp } from "@/components/layout/PageHeader";
@@ -11,7 +11,7 @@ import { PreviewBanner, fmtTime, isoDay } from "@/components/field/kit";
 import { CleaningDetail, DeadlinePill, MarkPills, doneShiftLabel } from "@/components/field/CleaningDetail";
 import { NativeSelect } from "@/components/contracts/kit";
 import { fmtDateTime } from "@/components/tickets/kit";
-import { complianceTone, pct } from "@/components/reports/kit";
+import { goalTone, pct } from "@/components/reports/kit";
 import { Button } from "@/components/ui/button";
 import { FilterBar, type FilterSearch, filterKeys, parseFilters, toStatsFilter } from "@/components/reports/filters";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
@@ -64,14 +64,12 @@ function HistoricoPage() {
       <PreviewBanner />
       <PageHelp>
         Em "Limpezas", escolha o período e combine empresa, contrato, banheiro, funcionário e situação — os filtros ficam no endereço da página.
-        Os números são os mesmos do Painel e dos Relatórios; "Ver relatório" abre a análise com os mesmos filtros. Clique numa limpeza para ver fotos e checklist. Em "Alterações" aparece quem mudou o quê nos cadastros (contratos, banheiros, equipes, pessoas e empresas).
+        "Ver relatório" abre a análise com os mesmos filtros. Clique numa limpeza para ver fotos e checklist. Em "Alterações" aparece quem mudou o quê nos cadastros (contratos, banheiros, equipes, pessoas e empresas).
         <div className="mt-2 space-y-1">
-          <p>Extras aparecem à parte e não entram na meta.</p>
-          <p>Meta diária: 1 limpeza por banheiro em cada dia de limpeza (dias da semana do contrato, sem feriados/folgas marcados). % da meta = executadas ÷ previstas até agora. Banheiros com falha = tiveram pelo menos 1 dia sem limpeza no período.</p>
-          <p>No prazo = limpeza feita no dia, em qualquer horário.</p>
-          <p>Não feita = o dia passou sem nenhuma limpeza naquele banheiro. A limpeza do dia seguinte não compensa a do dia anterior.</p>
-          <p>A partir da 2ª limpeza no mesmo dia, conta como Extra.</p>
-          <p>O turno mostra só em que período a limpeza foi feita.</p>
+          <p>Cartões do topo (meta por banheiro, com os mesmos filtros): Meta ajustada = 1 limpeza por dia de limpeza (ou a meta digitada no banheiro) menos os dias inativos (inativação, feriados e folgas). Todas as limpezas contam. Pendentes = meta ajustada − realizadas. % de cumprimento = realizadas ÷ meta ajustada.</p>
+          <p>No prazo = limpeza feita no dia, em qualquer horário. "Extra" indica a 2ª limpeza ou mais no mesmo dia — ela também conta para a meta do banheiro.</p>
+          <p>O turno mostra só em que período a limpeza foi feita. Quando há check-in, o detalhe mostra a hora de início e a de conclusão.</p>
+          <p>As limpezas valem assim que são registradas: não existe aprovação posterior.</p>
         </div>
       </PageHelp>
       <div className="flex flex-wrap items-end justify-between gap-3">
@@ -92,10 +90,11 @@ function CleaningsTab({ search, set }: { search: Search; set: (p: Partial<Search
   const f = toStatsFilter(search, "7d");
   const params = { ...f, situation: search.situacao };
   const q = useQuery({ queryKey: ["history", params], queryFn: () => listCleaningHistory(params) });
-  const t = q.data?.totals;
-  const goal = t ? goalSummary(t).value : undefined;
-  const attained = t ? goalSummary(t).attained : null;
-  const n = (v: React.ReactNode) => (q.isPending ? "…" : q.isError ? "—" : v);
+  // Cartões do topo: meta por banheiro (/goals) com os mesmos filtros da tela.
+  const gf = { ...(f.month ? { month: f.month } : { from: f.from, to: f.to }), company_id: f.company_id, contract_id: f.contract_id, bathroom_ids: f.bathroom_id ? String(f.bathroom_id) : undefined, user_id: f.user_id };
+  const goals = useQuery({ queryKey: ["goals", gf], queryFn: () => getGoals(gf) });
+  const g = goals.data?.summary;
+  const n = (v: React.ReactNode) => (goals.isPending ? "…" : goals.isError ? "—" : v);
   const days = new Map<string, NonNullable<typeof q.data>["rows"]>();
   for (const c of q.data?.rows ?? []) { const k = isoDay(c.client_finished_at); days.set(k, [...(days.get(k) ?? []), c]); }
 
@@ -113,12 +112,12 @@ function CleaningsTab({ search, set }: { search: Search; set: (p: Partial<Search
             {SITUATIONS.find(([k]) => k === search.situacao)?.[1]}<X className="h-3.5 w-3.5" />
           </button>
         )} />
-      {(search.pessoa || search.situacao) && <p className="text-xs text-muted-foreground">Os números do topo seguem período, empresa, contrato e banheiro; funcionário e situação filtram a lista.</p>}
+      {search.situacao && <p className="text-xs text-muted-foreground">Os números do topo seguem período, empresa, contrato, banheiro e funcionário; a situação filtra só a lista.</p>}
       <KpiGrid>
-        <KpiCard label="Meta" tone="info" value={n(goal)} caption="limpezas previstas (1 por banheiro por dia)" />
-        <KpiCard label="Executadas" tone="info" value={n(t?.done)} caption={t?.extras ? `+ ${t.extras} extra${t.extras === 1 ? "" : "s"} (fora da meta)` : "limpezas que contam para a meta"} />
-        <KpiCard label="% da meta" tone={complianceTone(attained, t?.target)} value={n(pct(attained))} caption={t ? `${t.done} de ${goal}` : " "} />
-        <KpiCard label="Não feitas" tone="danger" value={n(t?.not_done)} caption="o dia passou sem limpeza" />
+        <KpiCard label="Meta ajustada" tone="info" value={n(g?.adjusted_goal)} caption={g ? `meta inicial ${g.initial_goal} − ${g.inactive_days} dia${g.inactive_days === 1 ? "" : "s"} inativo${g.inactive_days === 1 ? "" : "s"}` : " "} />
+        <KpiCard label="Realizadas" tone="info" value={n(g?.done)} caption="todas as limpezas contam" />
+        <KpiCard label="Pendentes" tone={g?.pending ? "warning" : "success"} value={n(g?.pending)} caption="meta ajustada − realizadas" />
+        <KpiCard label="% de cumprimento" tone={goalTone(g?.attainment, goals.data?.period.ended ?? false)} value={n(pct(g?.attainment))} caption={g ? `${g.done} de ${g.adjusted_goal}` : " "} />
       </KpiGrid>
       {q.isPending ? <SkeletonBlock rows={6} /> : q.isError ? <ErrorState message={q.error.message || "Não foi possível carregar o histórico."} onRetry={() => void q.refetch()} />
         : q.data.rows.length === 0 ? <EmptyState icon={History} title="Nenhuma limpeza neste filtro." description="Troque o período ou os filtros." />

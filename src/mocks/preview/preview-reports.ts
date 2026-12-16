@@ -3,7 +3,7 @@
 import type { DbUser, MockDb } from "../data";
 import {
   type PreviewDb, type PvCleaning, type PvClosing, SHIFT_END_LABEL, SHIFT_ORDER, type ShiftKey, addDays, dayClose, interdicted, iso, loadPreview,
-  opDate, savePreview, shiftWindow, tasksFor, HISTORY_DAYS,
+  opDate, savePreview, shiftWindow, tasksFor, HISTORY_DAYS, planOf, weekday,
 } from "./preview-data";
 import { type Body, type Res, cleaningView, err, num, ok, scope } from "./preview-handlers";
 
@@ -132,6 +132,75 @@ function period(q: URLSearchParams, now: Date): { from: string; to: string } | R
   return { from, to };
 }
 
+// ---------- Metas por banheiro (/goals): versão simples para o protótipo ----------
+const hm = (isoStr: string) => { const t = new Date(isoStr); return `${String(t.getHours()).padStart(2, "0")}:${String(t.getMinutes()).padStart(2, "0")}`; };
+/**
+ * Meta inicial = meta digitada no banheiro ou 1 por dia de limpeza do período · Meta ajustada = inicial − dias inativos
+ * (inativação por período, banheiro inativado, feriados e folgas) · Todas as limpezas contam · Pendentes = ajustada − realizadas.
+ */
+export function computeGoals(d: MockDb, me: DbUser, q: URLSearchParams, now = new Date()) {
+  const ids = idsFor(d, me, q); if ("status" in ids) return ids as Res;
+  const today = opDate(now);
+  const dateRe = /^\d{4}-\d{2}-\d{2}$/;
+  const month = isMonth(q.get("month")) ? q.get("month")! : !q.get("from") && !q.get("to") ? today.slice(0, 7) : null;
+  let from = q.get("from") ?? "", to = q.get("to") ?? "";
+  if (month) { const [y, m] = month.split("-").map(Number); from = `${month}-01`; to = iso(new Date(y!, m!, 0)); }
+  if (!dateRe.test(from) || !dateRe.test(to)) return err(422, "validation_failed", "Confira os campos destacados.", { from: "Data inválida." });
+  if (to < from) return err(422, "validation_failed", "Confira os campos destacados.", { to: "A data final deve ser igual ou posterior à inicial." });
+  const p = loadPreview(d);
+  const only = (q.get("bathroom_ids") ?? "").split(",").map(Number).filter((n) => n > 0);
+  const state = q.get("bathroom_state"), cs = q.get("cleaning_status") || "valid", uid = num(q.get("user_id")), detail = q.get("detail") === "1";
+  const bathrooms = d.bathrooms.filter((b) => ids.has(b.contract_id) && (!only.length || only.includes(b.id)) && (!state || b.status === state)).map((b) => {
+    const c = d.contracts.find((x) => x.id === b.contract_id)!;
+    const co = d.companies.find((x) => x.id === c.company_id);
+    const plan = planOf(b, c);
+    const days: string[] = [];
+    for (let date = from; date <= to; date = addDays(date, 1)) if (plan.weekdays.includes(weekday(date)) && c.starts_on <= date && (!c.ends_on || c.ends_on >= date)) days.push(date);
+    const typed = b.monthly_goal != null;
+    const initial_goal = typed ? b.monthly_goal! : days.length;
+    const inactive_dates = days.flatMap((date) => {
+      const sp = d.status_periods.find((x) => x.bathroom_id === b.id && x.starts_on <= date && x.ends_on >= date);
+      const off = (p.days_off ?? []).find((o) => o.contract_id === c.id && o.date === date);
+      const reason = sp ? sp.reason : off ? off.reason : b.status !== "active" && date >= today ? "Banheiro inativado" : null;
+      return reason ? [{ date, reason }] : [];
+    });
+    const offDays = new Set(inactive_dates.map((x) => x.date));
+    const adjusted_goal = Math.max(0, initial_goal - inactive_dates.length);
+    const list = p.cleanings.filter((x) => x.bathroom_id === b.id && cleaningDate(x) >= from && cleaningDate(x) <= to && (cs === "all" || x.status === cs) && (!uid || x.user_id === uid))
+      .sort((x, y) => x.client_finished_at.localeCompare(y.client_finished_at));
+    const cleaning_dates = list.map(cleaningDate);
+    const done = list.length;
+    const total = d.checklist.filter((i) => i.contract_id === c.id && i.active).length;
+    return {
+      bathroom: { id: b.id, name: b.name, location: d.locations.find((l) => l.id === b.location_id)?.name ?? null },
+      company: { id: co?.id ?? 0, name: co?.name ?? "" }, contract: { id: c.id, code: c.code, name: c.name },
+      state_today: b.status === "active" && !offDays.has(today) && !interdicted(d, b.id, today) ? "active" : "inactive",
+      goal_source: typed ? "typed" : "calculated", cleanings_per_day: plan.per_day,
+      initial_goal, inactive_days: inactive_dates.length, inactive_dates, adjusted_goal, done, cleaning_dates,
+      missed_dates: days.filter((x) => x < today && !offDays.has(x) && !cleaning_dates.includes(x)),
+      pending: Math.max(0, adjusted_goal - done), attainment: adjusted_goal ? done / adjusted_goal : null,
+      status: !adjusted_goal ? "no_goal" : done >= adjusted_goal ? "met" : to < today ? "not_met" : "in_progress",
+      ...(detail ? { cleanings: list.map((x) => ({
+        id: x.id, date: cleaningDate(x), started_time: x.started_at ? hm(x.started_at) : null, finished_time: hm(x.client_finished_at),
+        user: { id: x.user_id, name: d.users.find((u) => u.id === x.user_id)?.name ?? "—" }, checklist: { answered: x.checklist.length, total: Math.max(total, x.checklist.length) },
+        status: x.status, cancel_reason: x.cancel_reason, day_state: offDays.has(cleaningDate(x)) ? "inactive" : "active", notes: x.notes,
+      })) } : {}),
+    };
+  });
+  const sum = (k: "initial_goal" | "inactive_days" | "adjusted_goal" | "done" | "pending") => bathrooms.reduce((n, b) => n + b[k], 0);
+  const adjusted = sum("adjusted_goal");
+  return {
+    period: { from, to, today, ended: to < today },
+    summary: {
+      bathrooms: bathrooms.length, active_today: bathrooms.filter((b) => b.state_today === "active").length, inactive_today: bathrooms.filter((b) => b.state_today === "inactive").length,
+      initial_goal: sum("initial_goal"), inactive_days: sum("inactive_days"), adjusted_goal: adjusted, done: sum("done"), pending: sum("pending"),
+      met: bathrooms.filter((b) => b.status === "met").length, below: bathrooms.filter((b) => b.status === "in_progress" || b.status === "not_met").length,
+      attainment: adjusted ? sum("done") / adjusted : null,
+    },
+    bathrooms,
+  };
+}
+
 const ENTITY: Record<string, string> = { contract: "Contrato", bathroom: "Banheiro", team: "Equipe", user: "Pessoa", company: "Empresa" };
 
 function closingView(d: MockDb, me: DbUser, p: PreviewDb, contractId: number, month: string, now: Date) {
@@ -160,6 +229,19 @@ export function handleReports(method: string, path: string, q: URLSearchParams, 
     const ids = idsFor(d, me, q); if ("status" in ids) return ids as Res;
     const per = period(q, now); if ("status" in per) return per as Res;
     return ok(computeStats(d, loadPreview(d), { ...per, contractIds: ids, bathroomId: num(q.get("bathroom_id")), userId: num(q.get("user_id")) }, now));
+  }
+
+  if (method === "GET" && (path === "/goals" || path === "/goals/export")) {
+    if (field) return deny();
+    const g = computeGoals(d, me, q, now);
+    if ("status" in g) return g as Res;
+    if (path === "/goals") return ok(g);
+    // No protótipo a planilha sai em CSV; a API real devolve .xlsx.
+    const cell = (v: unknown) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+    const lines = [["Banheiro", "Local", "Contrato", "Meta inicial", "Dias inativos", "Meta ajustada", "Realizadas", "Pendentes", "%", "Situação"],
+      ...g.bathrooms.map((b) => [b.bathroom.name, b.bathroom.location ?? "", b.contract.code, b.initial_goal, b.inactive_days, b.adjusted_goal, b.done, b.pending,
+        b.attainment === null ? "" : Math.round(b.attainment * 1000) / 10, b.status])];
+    return ok({ filename: `metas-por-banheiro-${g.period.from}-a-${g.period.to}.csv`, content: lines.map((l) => l.map(cell).join(";")).join("\r\n") });
   }
 
   if (method === "GET" && path === "/pending-tasks") {
