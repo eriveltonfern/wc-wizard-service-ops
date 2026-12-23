@@ -207,3 +207,11 @@ Funcionários (Relatórios) mostra `by_person[].cleanings` de `/stats` (= `done 
 
 ### Limpeza: check-in e checklist parcial
 `POST /cleanings` aceita `client_started_at` (ISO, momento em que a tela de registro foi aberta; também vai na fila sem internet) e o `checklist` não precisa ter todos os itens. `Cleaning.started_at: string|null`.
+
+### Limpeza não realizada (motivo + foto + observação)
+O funcionário registra por que não conseguiu limpar. O dia continua sem limpeza; se o banheiro for limpo depois no mesmo dia, o dia conta como limpo e o registro fica no histórico.
+- `GET /impediment-reasons` → `[{code, label, notes_required}]` (7 motivos; `notes_required` só em `outro`).
+- `POST /impediments` (multipart; mesma fila sem internet das limpezas): `idempotency_key, bathroom_id, reason, notes?` (até 1000; obrigatório em `outro`), `client_at` (ISO, momento do registro), `photo` (obrigatória). 201 → `Impediment {id, bathroom{id,name,location}, contract{id,code,name}, user{id,name}, date, time "HH:MM", registered_at, reason, reason_label, notes, photo_url}`. 422 em `fields.reason / photo / notes`.
+- `GET /impediments?from&to&company_id&contract_id&bathroom_id&user_id` → `Impediment[]`. Usado pelo Histórico (situação "Não realizada") e por "Minhas limpezas" (a interface manda `user_id` = usuário logado e os últimos 30 dias; no mock a limpeza só recebe os próprios registros).
+- `/goals`: cada banheiro traz `impediments: Impediment[]` (do período), `missed_reasons: {data: motivo}` e `impediment_today: Impediment|null` (só quando não foi limpo hoje); o `summary` traz `impediments` e `today.not_cleaned_with_reason`.
+- Tela de campo: `/nao-realizada/{banheiro}` (botão "Não consegui limpar" no registro de limpeza). Se a lista de motivos não carregar (sem internet), a interface usa a lista fixa com os mesmos 7 códigos.

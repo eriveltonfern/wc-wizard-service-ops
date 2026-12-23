@@ -1,9 +1,10 @@
 import { Link, createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { BarChart3, History, X } from "lucide-react";
-import { getGoals, listAudit, listCleaningHistory } from "@/lib/endpoints";
+import { getGoals, listAudit, listCleaningHistory, listImpediments } from "@/lib/endpoints";
+import { ImpedimentPill, ImpedimentSheet } from "@/components/field/ImpedimentDetail";
 import { fmtDate } from "@/lib/format";
-import type { HistorySituation } from "@/lib/types";
+import type { HistorySituation, Impediment } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { PageHeader, PageHelp } from "@/components/layout/PageHeader";
 import { DataCard, EmptyState, ErrorState, KpiCard, Pill, SkeletonBlock } from "@/components/ui-kit";
@@ -16,9 +17,13 @@ import { FilterBar, type FilterSearch, filterKeys, parseFilters, toStatsFilter }
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 
 type Search = FilterSearch & {
-  aba?: "alteracoes" | undefined; situacao?: HistorySituation | undefined; tipo?: string | undefined; limpeza?: number | undefined;
+  aba?: "alteracoes" | undefined; situacao?: Situation | undefined; tipo?: string | undefined; limpeza?: number | undefined;
+  /** Registro de "limpeza não realizada" aberto no painel lateral. */
+  registro?: number | undefined;
 };
-const SITUATIONS: [HistorySituation, string][] = [["done", "Realizada"], ["extra", "Adicional"], ["cancelled", "Cancelada"]];
+/** "nao_realizada" não é uma limpeza: lista os registros de /impediments. */
+type Situation = HistorySituation | "nao_realizada";
+const SITUATIONS: [Situation, string][] = [["done", "Realizada"], ["extra", "Adicional"], ["cancelled", "Cancelada"], ["nao_realizada", "Não realizada"]];
 const TYPES: [string, string][] = [["contract", "Contrato"], ["bathroom", "Banheiro"], ["team", "Equipe"], ["user", "Pessoa"], ["company", "Empresa"]];
 
 export const Route = createFileRoute("/_app/historico")({
@@ -26,7 +31,8 @@ export const Route = createFileRoute("/_app/historico")({
     const out: Search = parseFilters(s);
     if (s["aba"] === "alteracoes") out.aba = "alteracoes";
     const l = Number(s["limpeza"]); if (l > 0) out.limpeza = l;
-    if (SITUATIONS.some(([k]) => k === s["situacao"])) out.situacao = s["situacao"] as HistorySituation;
+    if (SITUATIONS.some(([k]) => k === s["situacao"])) out.situacao = s["situacao"] as Situation;
+    const reg = Number(s["registro"]); if (reg > 0) out.registro = reg;
     if (TYPES.some(([k]) => k === s["tipo"])) out.tipo = s["tipo"] as string;
     return out;
   },
@@ -66,7 +72,7 @@ function HistoricoPage() {
         "Ver relatório" abre a análise com os mesmos filtros. Clique numa limpeza para ver fotos e checklist. Em "Alterações" aparece quem mudou o quê nos cadastros (contratos, banheiros, equipes, pessoas e empresas).
         <div className="mt-2 space-y-1">
           <p>Obrigatório: pelo menos 1 limpeza por banheiro em cada dia de limpeza (dias da semana do contrato). Limpezas adicionais no mesmo dia também contam. Dia sem limpeza = dia de limpeza que passou sem nenhuma limpeza no banheiro. Dias inativos (inativação, feriado, folga) não contam como falta. Não há aprovação: a limpeza vale quando é enviada.</p>
-          <p>Os cartões do topo seguem os mesmos filtros da tela. "Adicional" indica a 2ª limpeza ou mais do banheiro no mesmo dia. O turno mostra só em que período a limpeza foi feita.</p>
+          <p>Os cartões do topo seguem os mesmos filtros da tela. "Adicional" indica a 2ª limpeza ou mais do banheiro no mesmo dia. O turno mostra só em que período a limpeza foi feita. Na situação "Não realizada" aparecem os registros de "Não consegui limpar": clique para ver a foto, a observação, o funcionário e a hora.</p>
         </div>
       </PageHelp>
       <div className="flex flex-wrap items-end justify-between gap-3">
@@ -85,8 +91,15 @@ function HistoricoPage() {
 
 function CleaningsTab({ search, set }: { search: Search; set: (p: Partial<Search>) => void }) {
   const f = toStatsFilter(search, "7d");
-  const params = { ...f, situation: search.situacao };
-  const q = useQuery({ queryKey: ["history", params], queryFn: () => listCleaningHistory(params) });
+  const notDone = search.situacao === "nao_realizada";
+  const params = { ...f, situation: search.situacao === "nao_realizada" ? undefined : search.situacao };
+  const q = useQuery({ queryKey: ["history", params], queryFn: () => listCleaningHistory(params), enabled: !notDone });
+  // "Não realizada": registros de /impediments com os mesmos filtros (data, empresa, contrato, banheiro, funcionário).
+  const range = f.month ? (() => { const [y, m] = f.month.split("-").map(Number); return { from: `${f.month}-01`, to: `${f.month}-${String(new Date(y!, m!, 0).getDate()).padStart(2, "0")}` }; })() : { from: f.from, to: f.to };
+  const impFilter = { ...range, company_id: f.company_id, contract_id: f.contract_id, bathroom_id: f.bathroom_id, user_id: f.user_id };
+  const imps = useQuery({ queryKey: ["impediments", impFilter], queryFn: () => listImpediments(impFilter), enabled: notDone });
+  const impDays = new Map<string, Impediment[]>();
+  for (const i of imps.data ?? []) impDays.set(i.date, [...(impDays.get(i.date) ?? []), i]);
   // Cartões do topo: limpezas por banheiro (/goals) com os mesmos filtros da tela.
   const gf = { ...(f.month ? { month: f.month } : { from: f.from, to: f.to }), company_id: f.company_id, contract_id: f.contract_id, bathroom_ids: f.bathroom_id ? String(f.bathroom_id) : undefined, user_id: f.user_id };
   const goals = useQuery({ queryKey: ["goals", gf], queryFn: () => getGoals(gf) });
@@ -100,7 +113,7 @@ function CleaningsTab({ search, set }: { search: Search; set: (p: Partial<Search
     <>
       <FilterBar search={search} onChange={set} fallback="7d" onClearExtra={() => set({ situacao: undefined })}
         extra={
-          <NativeSelect aria-label="Situação" value={search.situacao ?? ""} onChange={(e) => set({ situacao: (e.target.value || undefined) as HistorySituation | undefined })}>
+          <NativeSelect aria-label="Situação" value={search.situacao ?? ""} onChange={(e) => set({ situacao: (e.target.value || undefined) as Situation | undefined })}>
             <option value="">Todas as situações</option>
             {SITUATIONS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
           </NativeSelect>
@@ -116,7 +129,27 @@ function CleaningsTab({ search, set }: { search: Search; set: (p: Partial<Search
         <KpiCard label="Banheiros limpos" tone="success" value={n(cleanedCount)} caption={g ? `de ${g.bathrooms} banheiro${g.bathrooms === 1 ? "" : "s"}` : " "} />
         <KpiCard label="Dias sem limpeza" tone={g?.days_missed ? "danger" : "success"} value={n(g?.days_missed)} caption="soma de dias em que um banheiro ficou sem limpeza" />
       </div>
-      {q.isPending ? <SkeletonBlock rows={6} /> : q.isError ? <ErrorState message={q.error.message || "Não foi possível carregar o histórico."} onRetry={() => void q.refetch()} />
+      {notDone ? (imps.isPending ? <SkeletonBlock rows={6} /> : imps.isError ? <ErrorState message={imps.error.message || "Não foi possível carregar as limpezas não realizadas."} onRetry={() => void imps.refetch()} />
+        : imps.data.length === 0 ? <EmptyState icon={History} title="Nenhuma limpeza não realizada neste filtro." description="Troque o período ou os filtros." />
+        : [...impDays].map(([day, list]) => (
+          <DataCard key={day} title={fmtDate(day)} actions={<span className="text-sm tabular-nums text-muted-foreground">{list.length}</span>}>
+            <ul className="divide-y">
+              {list.map((i) => (
+                <li key={i.id}>
+                  <button type="button" onClick={() => set({ registro: i.id })}
+                    className="flex w-full flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3 text-left text-sm hover:bg-secondary/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring">
+                    <span className="w-12 font-semibold tabular-nums text-ink">{i.time}</span>
+                    <span className="min-w-0 flex-1">
+                      <span className="font-bold text-ink">{i.bathroom.name}</span><span className="text-muted-foreground"> · {i.contract.code} · {i.user.name}</span>
+                    </span>
+                    <span className="flex flex-wrap gap-1.5"><ImpedimentPill item={i} /></span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </DataCard>
+        )))
+        : q.isPending ? <SkeletonBlock rows={6} /> : q.isError ? <ErrorState message={q.error.message || "Não foi possível carregar o histórico."} onRetry={() => void q.refetch()} />
         : q.data.rows.length === 0 ? <EmptyState icon={History} title="Nenhuma limpeza neste filtro." description="Troque o período ou os filtros." />
         : (
           <>
@@ -153,6 +186,7 @@ function CleaningsTab({ search, set }: { search: Search; set: (p: Partial<Search
           {search.limpeza && <CleaningDetail id={search.limpeza} readOnly onClose={() => set({ limpeza: undefined })} />}
         </SheetContent>
       </Sheet>
+      <ImpedimentSheet item={search.registro ? (imps.data ?? []).find((i) => i.id === search.registro) : null} onClose={() => set({ registro: undefined })} />
     </>
   );
 }

@@ -35,6 +35,7 @@ import { Route as AppEmpresasIndexRouteImport } from './routes/_app.empresas.ind
 import { Route as AppEmpresasIdRouteImport } from './routes/_app.empresas.$id'
 import { Route as AppMinhasLimpezasIndexRouteImport } from './routes/_app.minhas-limpezas.index'
 import { Route as AppMinhasLimpezasIdRouteImport } from './routes/_app.minhas-limpezas.$id'
+import { Route as AppNaoRealizadaIdRouteImport } from './routes/_app.nao-realizada.$id'
 import { Route as AppPessoasIndexRouteImport } from './routes/_app.pessoas.index'
 import { Route as AppPessoasIdRouteImport } from './routes/_app.pessoas.$id'
 import { Route as AppRegistrarIdRouteImport } from './routes/_app.registrar.$id'
@@ -169,6 +170,11 @@ const AppMinhasLimpezasIdRoute = AppMinhasLimpezasIdRouteImport.update({
   path: '/minhas-limpezas/$id',
   getParentRoute: () => AppRoute,
 } as any)
+const AppNaoRealizadaIdRoute = AppNaoRealizadaIdRouteImport.update({
+  id: '/nao-realizada/$id',
+  path: '/nao-realizada/$id',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppPessoasIndexRoute = AppPessoasIndexRouteImport.update({
   id: '/pessoas/',
   path: '/pessoas/',
@@ -211,6 +217,7 @@ export interface FileRoutesByFullPath {
   '/contratos/$id': typeof AppContratosIdRoute
   '/empresas/$id': typeof AppEmpresasIdRoute
   '/minhas-limpezas/$id': typeof AppMinhasLimpezasIdRoute
+  '/nao-realizada/$id': typeof AppNaoRealizadaIdRoute
   '/pessoas/$id': typeof AppPessoasIdRoute
   '/registrar/$id': typeof AppRegistrarIdRoute
   '/relatar/$id': typeof AppRelatarIdRoute
@@ -242,6 +249,7 @@ export interface FileRoutesByTo {
   '/contratos/$id': typeof AppContratosIdRoute
   '/empresas/$id': typeof AppEmpresasIdRoute
   '/minhas-limpezas/$id': typeof AppMinhasLimpezasIdRoute
+  '/nao-realizada/$id': typeof AppNaoRealizadaIdRoute
   '/pessoas/$id': typeof AppPessoasIdRoute
   '/registrar/$id': typeof AppRegistrarIdRoute
   '/relatar/$id': typeof AppRelatarIdRoute
@@ -275,6 +283,7 @@ export interface FileRoutesById {
   '/_app/contratos/$id': typeof AppContratosIdRoute
   '/_app/empresas/$id': typeof AppEmpresasIdRoute
   '/_app/minhas-limpezas/$id': typeof AppMinhasLimpezasIdRoute
+  '/_app/nao-realizada/$id': typeof AppNaoRealizadaIdRoute
   '/_app/pessoas/$id': typeof AppPessoasIdRoute
   '/_app/registrar/$id': typeof AppRegistrarIdRoute
   '/_app/relatar/$id': typeof AppRelatarIdRoute
@@ -308,6 +317,7 @@ export interface FileRouteTypes {
     | '/contratos/$id'
     | '/empresas/$id'
     | '/minhas-limpezas/$id'
+    | '/nao-realizada/$id'
     | '/pessoas/$id'
     | '/registrar/$id'
     | '/relatar/$id'
@@ -339,6 +349,7 @@ export interface FileRouteTypes {
     | '/contratos/$id'
     | '/empresas/$id'
     | '/minhas-limpezas/$id'
+    | '/nao-realizada/$id'
     | '/pessoas/$id'
     | '/registrar/$id'
     | '/relatar/$id'
@@ -371,6 +382,7 @@ export interface FileRouteTypes {
     | '/_app/contratos/$id'
     | '/_app/empresas/$id'
     | '/_app/minhas-limpezas/$id'
+    | '/_app/nao-realizada/$id'
     | '/_app/pessoas/$id'
     | '/_app/registrar/$id'
     | '/_app/relatar/$id'
@@ -573,6 +585,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppMinhasLimpezasIdRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/nao-realizada/$id': {
+      id: '/_app/nao-realizada/$id'
+      path: '/nao-realizada/$id'
+      fullPath: '/nao-realizada/$id'
+      preLoaderRoute: typeof AppNaoRealizadaIdRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/pessoas/': {
       id: '/_app/pessoas/'
       path: '/pessoas'
@@ -622,6 +641,7 @@ interface AppRouteChildren {
   AppContratosIdRoute: typeof AppContratosIdRoute
   AppEmpresasIdRoute: typeof AppEmpresasIdRoute
   AppMinhasLimpezasIdRoute: typeof AppMinhasLimpezasIdRoute
+  AppNaoRealizadaIdRoute: typeof AppNaoRealizadaIdRoute
   AppPessoasIdRoute: typeof AppPessoasIdRoute
   AppRegistrarIdRoute: typeof AppRegistrarIdRoute
   AppRelatarIdRoute: typeof AppRelatarIdRoute
@@ -651,6 +671,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppContratosIdRoute: AppContratosIdRoute,
   AppEmpresasIdRoute: AppEmpresasIdRoute,
   AppMinhasLimpezasIdRoute: AppMinhasLimpezasIdRoute,
+  AppNaoRealizadaIdRoute: AppNaoRealizadaIdRoute,
   AppPessoasIdRoute: AppPessoasIdRoute,
   AppRegistrarIdRoute: AppRegistrarIdRoute,
   AppRelatarIdRoute: AppRelatarIdRoute,

@@ -97,7 +97,7 @@ export const homeFor = (r: Role) => homeOverride[r] ?? navByRole[r][0]?.to ?? "/
 export const isWaitingAccess = (r: Role) => navByRole[r].length === 0;
 /** Telas fora do menu que o perfil também pode abrir. */
 export const hiddenRoutesByRole: Record<Role, string[]> = {
-  admin: [], gestor: [], fiscal: [], limpeza: ["/registrar", "/relatar"], manutencao: [],
+  admin: [], gestor: [], fiscal: [], limpeza: ["/registrar", "/relatar", "/nao-realizada"], manutencao: [],
 };
 export const canAccess = (r: Role, path: string) => pathEnabled(path) &&
   [...navByRole[r].map((i) => i.to), ...hiddenRoutesByRole[r]].some((to) => path === to || path.startsWith(to + "/"));

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { isModuleOn } from "@/lib/modules";
 import { createFileRoute, Link, useNavigate, useRouter } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertTriangle, ArrowLeft, Camera, Wrench, Check, CloudOff, Loader2, RotateCcw } from "lucide-react";
+import { AlertTriangle, ArrowLeft, Ban, Camera, Wrench, Check, CloudOff, Loader2, RotateCcw } from "lucide-react";
 import { ApiError } from "@/lib/api";
 import { shrinkPhoto } from "@/lib/photo";
 import { createCleaning, getCleaningForm } from "@/lib/endpoints";
@@ -156,7 +156,7 @@ function Wizard({ form }: { form: CleaningForm }) {
   return (
     <div ref={top} className="scroll-mt-20 space-y-4">
       <PageHelp>
-        Siga os passos: foto antes, checklist, foto depois e envio. No checklist, responda o que conferiu — não é obrigatório marcar todos os itens. Se a internet cair, a limpeza fica guardada no celular e é enviada depois.
+        Siga os passos: foto antes, checklist, foto depois e envio. No checklist, responda o que conferiu — não é obrigatório marcar todos os itens. Se a internet cair, a limpeza fica guardada no celular e é enviada depois. Se não der para limpar (portão fechado, acesso bloqueado…), toque em "Não consegui limpar" e informe o motivo com uma foto.
         <br /><SimOfflineToggle />
       </PageHelp>
       <div className="flex items-center gap-2">
@@ -224,6 +224,9 @@ function Wizard({ form }: { form: CleaningForm }) {
           </Button>
         </div>
       )}
+      <Button asChild variant="outline" className="h-12 w-full">
+        <Link to="/nao-realizada/$id" params={{ id: String(form.bathroom.id) }}><Ban className="h-4 w-4" />Não consegui limpar</Link>
+      </Button>
     </div>
   );
 }

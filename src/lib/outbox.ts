@@ -1,8 +1,8 @@
 // Fila de limpezas guardadas no aparelho enquanto não há internet. Envia pelo endpoints.ts quando a conexão volta.
 import { useSyncExternalStore } from "react";
 import { ApiError, USE_MOCKS } from "./api";
-import { createCleaning, finishTicket, startTicket } from "./endpoints";
-import type { CleaningInput } from "./types";
+import { createCleaning, createImpediment, finishTicket, startTicket } from "./endpoints";
+import type { CleaningInput, ImpedimentInput } from "./types";
 
 const KEY = "wccheck.outbox";
 const SIM_KEY = "wccheck.simOffline";
@@ -17,7 +17,13 @@ export type QueuedTicket = {
   kind: "ticket_start" | "ticket_done"; ticket_id: number; label: string; idempotency_key: string; client_at: string;
   note?: string | undefined; photo?: string | undefined;
 };
-export type QueuedItem = QueuedCleaning | QueuedTicket;
+/** "Não consegui limpar" guardado sem internet (client_at = momento do registro). */
+export type QueuedImpediment = {
+  kind: "impediment"; bathroom_id: number; bathroom_name: string; reason: string; reason_label: string; notes?: string | undefined;
+  client_at: string; photo: string; idempotency_key: string;
+};
+export type QueuedItem = QueuedCleaning | QueuedTicket | QueuedImpediment;
+export const isQueuedImpediment = (x: QueuedItem): x is QueuedImpediment => x.kind === "impediment";
 export const isQueuedCleaning = (x: QueuedItem): x is QueuedCleaning => x.kind === undefined || x.kind === "cleaning";
 
 // Guardado em IndexedDB (API nativa). A lista fica num cache em memória para a interface ler de forma síncrona.
@@ -96,6 +102,7 @@ export function setSimulatedOffline(on: boolean) {
 /** Guarda no aparelho. Se não der para gravar, rejeita com OutboxStorageError (mensagem STORAGE_ERROR). */
 export function enqueueCleaning(item: QueuedCleaning) { return add(item); }
 export function enqueueTicketAction(item: QueuedTicket) { return add(item); }
+export function enqueueImpediment(item: QueuedImpediment) { return add(item); }
 
 export function dataUrlToBlob(url: string): Blob {
   const [head, data] = url.split(",");
@@ -109,6 +116,8 @@ export const toInput = (q: QueuedCleaning, queued: boolean): CleaningInput => {
   const { bathroom_name: _n, photo_before, photo_after, ...rest } = q;
   return { ...rest, photo_before: photo_before ? dataUrlToBlob(photo_before) : null, photo_after: photo_after ? dataUrlToBlob(photo_after) : null, queued };
 };
+export const toImpedimentInput = (q: QueuedImpediment): ImpedimentInput =>
+  ({ bathroom_id: q.bathroom_id, reason: q.reason, notes: q.notes, client_at: q.client_at, photo: dataUrlToBlob(q.photo), idempotency_key: q.idempotency_key });
 
 let flushing = false;
 type FlushResult = { sent: number; failed: { name: string; message: string }[] };
@@ -126,11 +135,12 @@ export async function flushOutbox() {
       if (isOffline()) break;
       try {
         if (isQueuedCleaning(item)) await createCleaning(toInput(item, true));
+        else if (item.kind === "impediment") await createImpediment(toImpedimentInput(item));
         else if (item.kind === "ticket_start") await startTicket(item.ticket_id, item.idempotency_key);
         else await finishTicket(item.ticket_id, { note: item.note ?? "", photo: item.photo ? dataUrlToBlob(item.photo) : null, idempotency_key: item.idempotency_key });
         result.sent++;
       } catch (e) {
-        if (e instanceof ApiError && e.status >= 400 && e.status < 500 && e.status !== 401) result.failed.push({ name: isQueuedCleaning(item) ? item.bathroom_name : item.label, message: e.message });
+        if (e instanceof ApiError && e.status >= 400 && e.status < 500 && e.status !== 401) result.failed.push({ name: "bathroom_name" in item ? item.bathroom_name : item.label, message: e.message });
         else break;
       }
       await remove(item.idempotency_key);

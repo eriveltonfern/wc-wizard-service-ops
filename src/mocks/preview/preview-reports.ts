@@ -6,6 +6,7 @@ import {
   opDate, savePreview, shiftWindow, tasksFor, HISTORY_DAYS, planOf, weekday,
 } from "./preview-data";
 import { type Body, type Res, cleaningView, err, num, ok, scope } from "./preview-handlers";
+import { impedimentDate, impedimentView } from "./preview-impediments";
 
 export type Totals = {
   expected: number; done: number; not_done: number; pending: number; late_pending: number; cancelled: number;
@@ -186,7 +187,15 @@ export function computeGoals(d: MockDb, me: DbUser, q: URLSearchParams, now = ne
       && !(p.days_off ?? []).some((o) => o.contract_id === c.id && o.date === today);
     const done_today = p.cleanings.filter((x) => x.bathroom_id === b.id && cleaningDate(x) === today && (cs === "all" || x.status === cs) && (!uid || x.user_id === uid)).length;
     const total = d.checklist.filter((i) => i.contract_id === c.id && i.active).length;
+    // Limpezas não realizadas (motivo informado): não contam como limpeza; o dia continua sem limpeza.
+    const allImps = (p.impediments ?? []).filter((x) => x.bathroom_id === b.id && (!uid || x.user_id === uid)).sort((x, y) => x.client_at.localeCompare(y.client_at));
+    const impediments = allImps.filter((x) => impedimentDate(x) >= from && impedimentDate(x) <= to).map((x) => impedimentView(d, x));
+    const missed_reasons: Record<string, string> = {};
+    for (const i of impediments) if (missed_dates.includes(i.date)) missed_reasons[i.date] = i.reason_label;
+    const lastToday = allImps.filter((x) => impedimentDate(x) === today).pop();
+    const impediment_today = done_today === 0 && lastToday ? impedimentView(d, lastToday) : null;
     return {
+      impediments, missed_reasons, impediment_today,
       bathroom: { id: b.id, name: b.name, location: d.locations.find((l) => l.id === b.location_id)?.name ?? null },
       company: { id: co?.id ?? 0, name: co?.name ?? "" }, contract: { id: c.id, code: c.code, name: c.name },
       state_today: activeToday ? "active" : "inactive",
@@ -214,7 +223,9 @@ export function computeGoals(d: MockDb, me: DbUser, q: URLSearchParams, now = ne
       today: {
         required: bathrooms.filter((b) => b.expected_today).length, cleaned: bathrooms.filter((b) => b.expected_today && b.done_today > 0).length,
         not_cleaned: bathrooms.filter((b) => b.expected_today && b.done_today === 0).length, cleanings: bathrooms.reduce((n, b) => n + b.done_today, 0),
+        not_cleaned_with_reason: bathrooms.filter((b) => b.expected_today && b.done_today === 0 && b.impediment_today).length,
       },
+      impediments: bathrooms.reduce((n, b) => n + b.impediments.length, 0),
       days_missed: bathrooms.reduce((n, b) => n + b.days_missed, 0), bathrooms_with_missed: bathrooms.filter((b) => b.days_missed > 0).length,
     },
     bathrooms,
@@ -258,8 +269,8 @@ export function handleReports(method: string, path: string, q: URLSearchParams, 
     if (path === "/goals") return ok(g);
     // No protótipo a planilha sai em CSV (só o resumo); a API real devolve .xlsx com 3 abas: Resumo, Por dia e Detalhamento.
     const cell = (v: unknown) => `"${String(v ?? "").replace(/"/g, '""')}"`;
-    const lines = [["Banheiro", "Local", "Contrato", "Limpezas realizadas", "Dias com limpeza", "Dias sem limpeza", "Dias inativos"],
-      ...g.bathrooms.map((b) => [b.bathroom.name, b.bathroom.location ?? "", b.contract.code, b.done, b.days_cleaned, b.days_missed, b.inactive_days])];
+    const lines = [["Banheiro", "Local", "Contrato", "Limpezas realizadas", "Dias com limpeza", "Dias sem limpeza", "Não realizadas (motivo)", "Dias inativos"],
+      ...g.bathrooms.map((b) => [b.bathroom.name, b.bathroom.location ?? "", b.contract.code, b.done, b.days_cleaned, b.days_missed, b.impediments.length, b.inactive_days])];
     return ok({ filename: `limpezas-por-banheiro-${g.period.from}-a-${g.period.to}.csv`, content: lines.map((l) => l.map(cell).join(";")).join("\r\n") });
   }
 

@@ -8,6 +8,7 @@ import {
   iso, loadPreview, loadedPreview, opDate, photoSvg, savePreview, shiftAt, shiftWindow, tasksFor, canClean, photosUntil,
 } from "./preview-data";
 import { handleRatings } from "./preview-ratings";
+import { handleImpediments } from "./preview-impediments";
 
 export type Body = Record<string, unknown>;
 export type Res = { status: number; body: unknown };
@@ -97,7 +98,7 @@ export function fingerprint(v: unknown): string | null {
 }
 export const num = (v: unknown) => (v === undefined || v === null || v === "" ? null : Number.isFinite(Number(v)) ? Number(v) : null);
 
-function bathroomForCleaning(d: MockDb, me: DbUser, id: number): Res | { b: MockDb["bathrooms"][number]; c: MockDb["contracts"][number] } {
+export function bathroomForCleaning(d: MockDb, me: DbUser, id: number): Res | { b: MockDb["bathrooms"][number]; c: MockDb["contracts"][number] } {
   const b = d.bathrooms.find((x) => x.id === id);
   if (!b || !(scope(d, me).has(b.contract_id) || cleaningContracts(d, me).has(b.contract_id))) return err(404, "not_found", "Cadastro não encontrado.");
   const c = d.contracts.find((x) => x.id === b.contract_id)!;
@@ -309,7 +310,7 @@ export function handlePreview(method: string, path: string, query: URLSearchPara
     savePreview();
     return ok({ ...cleaningView(d, c), can_adjust: true });
   }
-  return handleTicketsAndReview(method, path, query, body, me, d) ?? handleReports(method, path, query, body, me, d) ?? handleRatings(method, path, query, me, d);
+  return handleImpediments(method, path, query, body, me, d) ?? handleTicketsAndReview(method, path, query, body, me, d) ?? handleReports(method, path, query, body, me, d) ?? handleRatings(method, path, query, me, d);
 }
 
 /** O que acontece com a tarefa se a limpeza for cancelada. */

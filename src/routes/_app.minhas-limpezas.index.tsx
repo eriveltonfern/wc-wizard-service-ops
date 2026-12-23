@@ -1,13 +1,16 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
+import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { CloudOff, ListChecks, Wrench } from "lucide-react";
-import { listMyCleanings, listTickets } from "@/lib/endpoints";
+import { listImpediments, listMyCleanings, listTickets } from "@/lib/endpoints";
+import { meQuery } from "@/lib/auth";
 import { isModuleOn } from "@/lib/modules";
 import { cn } from "@/lib/utils";
 import { TicketStatusPill, CATEGORY, fmtAgo } from "@/components/tickets/kit";
-import { isQueuedCleaning, useOutbox } from "@/lib/outbox";
+import { isQueuedCleaning, isQueuedImpediment, useOutbox, type QueuedCleaning, type QueuedImpediment } from "@/lib/outbox";
 import { fmtDate, todayIso } from "@/lib/format";
-import type { Cleaning } from "@/lib/types";
+import type { Cleaning, Impediment } from "@/lib/types";
+import { ImpedimentPill, ImpedimentSheet } from "@/components/field/ImpedimentDetail";
 import { PageHeader, PageHelp } from "@/components/layout/PageHeader";
 import { DataCard, EmptyState, ErrorState, Pill, SkeletonBlock } from "@/components/ui-kit";
 import { CleaningPills, PreviewBanner, fmtTime, isoDay } from "@/components/field/kit";
@@ -41,7 +44,7 @@ function MyCleaningsPage() {
   return (
     <div className="mx-auto max-w-2xl space-y-4">
       <PreviewBanner />
-      <PageHelp>Aqui ficam as limpezas que você registrou nos últimos dias e os chamados que você abriu. Toque numa limpeza para ver os detalhes.</PageHelp>
+      <PageHelp>Aqui ficam as limpezas que você registrou nos últimos dias e os chamados que você abriu. Toque numa limpeza para ver os detalhes. Os registros de "Não consegui limpar" aparecem aqui com o selo "Não realizada" e o motivo.</PageHelp>
       <PageHeader title="Minhas limpezas" subtitle="Suas últimas limpezas e seus chamados." />
       {isModuleOn("chamados") && <div role="tablist" aria-label="Ver" className="grid grid-cols-2 gap-1 rounded-lg bg-secondary p-1">
         {([[undefined, "Limpezas"], ["chamados", "Meus chamados"]] as const).map(([k, label]) => (
@@ -76,50 +79,72 @@ function MyTickets() {
   );
 }
 
+type Row = { key: string; at: string; day: string; c?: Cleaning | undefined; imp?: Impediment | undefined };
+
 function MyCleanings() {
+  const { data: me } = useSuspenseQuery(meQuery);
   const q = useQuery({ queryKey: ["field", "mine"], queryFn: listMyCleanings });
-  const queued = useOutbox().items.filter(isQueuedCleaning);
-  const groups = new Map<string, Cleaning[]>();
-  for (const c of q.data ?? []) {
-    const k = isoDay(c.registered_at);
-    groups.set(k, [...(groups.get(k) ?? []), c]);
-  }
+  // Limpezas não realizadas (com motivo) dos últimos 30 dias.
+  const since = new Date(); since.setDate(since.getDate() - 30);
+  const impFilter = { user_id: me.id, from: isoDay(since.toISOString()), to: todayIso() };
+  const imps = useQuery({ queryKey: ["impediments", impFilter], queryFn: () => listImpediments(impFilter) });
+  const [open, setOpen] = useState<Impediment | null>(null);
+  const queued = useOutbox().items.filter((x): x is QueuedCleaning | QueuedImpediment => isQueuedCleaning(x) || isQueuedImpediment(x));
+  const rows: Row[] = [
+    ...(q.data ?? []).map((c) => ({ key: `c-${c.id}`, at: c.registered_at, day: isoDay(c.registered_at), c })),
+    ...(imps.data ?? []).map((imp) => ({ key: `i-${imp.id}`, at: imp.registered_at, day: imp.date, imp })),
+  ].sort((a, b) => b.day.localeCompare(a.day) || b.at.localeCompare(a.at));
+  const groups = new Map<string, Row[]>();
+  for (const r of rows) groups.set(r.day, [...(groups.get(r.day) ?? []), r]);
+  const rowCls = "flex min-h-14 w-full flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2 text-left text-sm hover:bg-secondary/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring";
   return (
     <div className="space-y-4">
       {queued.length > 0 && (
         <DataCard title={<span className="flex items-center gap-2"><CloudOff className="h-4 w-4 text-pending" />Aguardando internet</span>}>
           <ul className="divide-y">
             {queued.map((x) => (
-              <li key={x.idempotency_key} className="flex min-h-14 items-center gap-3 px-4 py-2 text-sm">
-                <span className="w-12 font-semibold tabular-nums text-muted-foreground">{fmtTime(x.client_finished_at)}</span>
-                <span className="flex-1 font-bold text-ink">{x.bathroom_name}</span>
-                <Pill tone="warning">Guardada no celular</Pill>
+              <li key={x.idempotency_key} className="flex min-h-14 flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2 text-sm">
+                <span className="w-12 font-semibold tabular-nums text-muted-foreground">{fmtTime(isQueuedImpediment(x) ? x.client_at : x.client_finished_at)}</span>
+                <span className="min-w-0 flex-1 font-bold text-ink">{x.bathroom_name}</span>
+                <span className="flex flex-wrap gap-1.5">
+                  {isQueuedImpediment(x) && <ImpedimentPill item={x} />}
+                  <Pill tone="warning">{isQueuedImpediment(x) ? "Guardado no celular" : "Guardada no celular"}</Pill>
+                </span>
               </li>
             ))}
           </ul>
         </DataCard>
       )}
+      {imps.isError && <p className="text-sm text-muted-foreground">Não foi possível carregar os registros de limpeza não realizada. <button type="button" className="font-semibold text-primary underline" onClick={() => void imps.refetch()}>Tentar de novo</button></p>}
       {q.isPending ? <SkeletonBlock rows={6} /> : q.isError ? <ErrorState message="Não foi possível carregar suas limpezas." onRetry={() => void q.refetch()} /> :
-        q.data.length === 0 ? (
+        rows.length === 0 ? (
           <EmptyState icon={ListChecks} title="Você ainda não registrou limpezas." description="Quando registrar, elas aparecem aqui.">
             <Button asChild className="h-12"><Link to="/hoje">Ver o meu dia</Link></Button>
           </EmptyState>
         ) : [...groups.entries()].map(([day, list]) => (
           <DataCard key={day} title={dayTitle(day)} actions={<span className="text-sm tabular-nums text-muted-foreground">{list.length}</span>}>
             <ul className="divide-y">
-              {list.map((c) => (
-                <li key={c.id}>
-                  <Link to="/minhas-limpezas/$id" params={{ id: String(c.id) }}
-                    className="flex min-h-14 flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2 text-sm hover:bg-secondary/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring">
-                    <span className="w-12 font-semibold tabular-nums text-muted-foreground">{fmtTime(c.registered_at)}</span>
-                    <span className="min-w-0 flex-1"><span className="font-bold text-ink">{c.bathroom.name}</span>{c.location && <span className="text-muted-foreground"> · {c.location}</span>}</span>
-                    <span className="flex flex-wrap gap-1.5"><CleaningPills c={c} /></span>
+              {list.map((r) => r.imp ? (
+                <li key={r.key}>
+                  <button type="button" onClick={() => setOpen(r.imp ?? null)} className={rowCls}>
+                    <span className="w-12 font-semibold tabular-nums text-muted-foreground">{r.imp.time}</span>
+                    <span className="min-w-0 flex-1"><span className="font-bold text-ink">{r.imp.bathroom.name}</span>{r.imp.bathroom.location && <span className="text-muted-foreground"> · {r.imp.bathroom.location}</span>}</span>
+                    <span className="flex flex-wrap gap-1.5"><ImpedimentPill item={r.imp} /></span>
+                  </button>
+                </li>
+              ) : r.c ? (
+                <li key={r.key}>
+                  <Link to="/minhas-limpezas/$id" params={{ id: String(r.c.id) }} className={rowCls}>
+                    <span className="w-12 font-semibold tabular-nums text-muted-foreground">{fmtTime(r.c.registered_at)}</span>
+                    <span className="min-w-0 flex-1"><span className="font-bold text-ink">{r.c.bathroom.name}</span>{r.c.location && <span className="text-muted-foreground"> · {r.c.location}</span>}</span>
+                    <span className="flex flex-wrap gap-1.5"><CleaningPills c={r.c} /></span>
                   </Link>
                 </li>
-              ))}
+              ) : null)}
             </ul>
           </DataCard>
         ))}
+      <ImpedimentSheet item={open} onClose={() => setOpen(null)} />
     </div>
   );
 }

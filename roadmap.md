@@ -1,4 +1,5 @@
-# Acompanhamento operacional (sem meta e sem percentual)
-- [x] Tipos e dados de exemplo de /goals com os campos novos.
-- [x] Painel (Hoje / Este mês), Relatórios (Limpezas por banheiro, Por dia, Funcionários, Fechamento), Histórico, Banheiro, Regras do contrato, Ajuda.
-- [x] Verificar tipos + vitest e gerar pacote Hostinger sem "conferencia".
+# Limpeza não realizada (motivo + foto + observação)
+- [x] Tipos, rotas, fila sem internet e dados de exemplo (/impediment-reasons, /impediments, campos novos de /goals).
+- [x] Campo: botão "Não consegui limpar" + formulário; "Minhas limpezas" com o selo "Não realizada · motivo".
+- [x] Painel, Relatórios (tabela e "Por dia"), Histórico (situação "Não realizada") e Ajuda.
+- [x] Verificar tipos + vitest e gerar o pacote Hostinger.

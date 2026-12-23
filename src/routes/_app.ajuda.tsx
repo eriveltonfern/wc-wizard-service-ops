@@ -51,6 +51,7 @@ function AjudaPage() {
       <DataCard title="Regras do sistema">
         <ul className="list-disc space-y-1.5 py-3 pl-9 pr-4 text-sm text-ink">
           <li>Obrigatório: pelo menos 1 limpeza por banheiro em cada dia de limpeza (dias da semana do contrato). Limpezas adicionais no mesmo dia também contam. Dia sem limpeza = dia de limpeza que passou sem nenhuma limpeza no banheiro. Dias inativos (inativação, feriado, folga) não contam como falta. Não há aprovação: a limpeza vale quando é enviada.</li>
+          <li>Se não for possível limpar (portão fechado, acesso bloqueado…), registre em "Não consegui limpar" com o motivo, uma foto e a observação. O dia continua sem limpeza, mas o motivo aparece no Painel, nos relatórios e no Excel.</li>
           <li>Inativar um banheiro por período pede data inicial, data final e motivo. A marca "Enviado sem internet" é só informativa e aparece no detalhe da limpeza.</li>
           <li>No checklist não é obrigatório responder todos os itens. Os itens sem resposta não aparecem no registro.</li>
           <li>Cada limpeza guarda o check-in (hora em que o registro foi aberto) e a conclusão (hora do envio).</li>

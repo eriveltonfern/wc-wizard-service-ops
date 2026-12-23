@@ -14,6 +14,7 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { ImpedimentPhoto } from "@/components/field/ImpedimentDetail";
 import { type FilterSearch, useFilterOptions } from "./filters";
 
 export type GoalsSearch = FilterSearch & {
@@ -161,7 +162,6 @@ export function ExportGoalsButton({ filter }: { filter: GoalsFilter }) {
   );
 }
 
-const dateList = (dates: string[]) => [...dates].sort().map((d) => fmtShort(d)).join(", ");
 /** Datas com limpeza e a quantidade de cada dia: "07/12 (2)". */
 const countList = (counts: Record<string, number>) => Object.entries(counts).filter(([, n]) => n > 0).sort(([a], [b]) => a.localeCompare(b)).map(([d, n]) => `${fmtShort(d)} (${n})`).join(", ");
 
@@ -179,15 +179,41 @@ function RowDetail({ b, filter }: { b: GoalBathroom; filter: GoalsFilter }) {
   const f: GoalsFilter = { ...filter, bathroom_ids: String(b.bathroom.id), detail: 1 };
   const q = useQuery({ queryKey: ["goals", f], queryFn: () => getGoals(f) });
   const cleanings = q.data?.bathrooms[0]?.cleanings ?? [];
+  const imps = b.impediments ?? [];
+  const why = b.missed_reasons ?? {};
   return (
     <div className="space-y-4 bg-secondary/40 px-4 py-4">
       <div className="grid gap-4 md:grid-cols-3">
         <DetailBlock title={`Dias com limpeza (${b.days_cleaned})`} empty={b.days_cleaned === 0}>{countList(b.counts_by_day)}</DetailBlock>
-        <DetailBlock title={`Dias sem limpeza (${b.days_missed})`} empty={b.missed_dates.length === 0}><span className="font-semibold text-danger">{dateList(b.missed_dates)}</span></DetailBlock>
+        <DetailBlock title={`Dias sem limpeza (${b.days_missed})`} empty={b.missed_dates.length === 0}><span className="font-semibold text-danger">{[...b.missed_dates].sort().map((d) => `${fmtShort(d)}${why[d] ? ` (${why[d]})` : ""}`).join(", ")}</span></DetailBlock>
         <DetailBlock title={`Dias inativos (${b.inactive_dates.length})`} empty={b.inactive_dates.length === 0}>
           <ul className="space-y-0.5">{b.inactive_dates.map((d) => <li key={d.date}><span className="tabular-nums">{fmtDate(d.date)}</span><span className="text-muted-foreground"> · {d.reason}</span></li>)}</ul>
         </DetailBlock>
       </div>
+      {imps.length > 0 && (
+        <div>
+          <h4 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Não realizadas ({imps.length})</h4>
+          <div className="mt-1 overflow-x-auto rounded-md border bg-card">
+            <table className="w-full text-sm">
+              <thead className="bg-secondary/60 text-left text-xs uppercase text-muted-foreground">
+                <tr><th className="px-3 py-2">Data</th><th className="px-3 py-2">Hora</th><th className="px-3 py-2">Funcionário</th><th className="px-3 py-2">Motivo</th><th className="px-3 py-2">Observação</th><th className="px-3 py-2">Foto</th></tr>
+              </thead>
+              <tbody className="divide-y">
+                {imps.map((i) => (
+                  <tr key={i.id}>
+                    <td className="px-3 py-2 tabular-nums">{fmtDate(i.date)}</td>
+                    <td className="px-3 py-2 tabular-nums">{i.time}</td>
+                    <td className="px-3 py-2">{i.user.name}</td>
+                    <td className="px-3 py-2 font-semibold text-danger">{i.reason_label}</td>
+                    <td className="max-w-xs px-3 py-2 text-muted-foreground">{i.notes || "—"}</td>
+                    <td className="px-3 py-2"><ImpedimentPhoto src={i.photo_url} className="h-12 w-16" /></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
       {q.isPending ? <p className="text-sm text-muted-foreground">Carregando limpezas…</p> : q.isError ? <p className="text-sm text-danger">Não foi possível carregar as limpezas. <button type="button" className="font-semibold underline" onClick={() => void q.refetch()}>Tentar de novo</button></p>
         : cleanings.length > 0 && (
           <div className="overflow-x-auto rounded-md border bg-card">
@@ -226,16 +252,19 @@ export function daysBetween(from: string, to: string) {
   }
   return out;
 }
-export type DayCell = { text: string; kind: "count" | "inactive" | "missed" | "empty" };
-/** O que aparece em cada quadrado da grade: quantidade de limpezas, "inat." (dia inativo), 0 (dia de limpeza que passou sem limpeza) ou vazio. */
-export function dayCell(b: Pick<GoalBathroom, "counts_by_day" | "inactive_dates" | "missed_dates">, date: string): DayCell {
+export type DayCell = { text: string; kind: "count" | "inactive" | "missed" | "reason" | "empty"; reason?: string };
+/** O que aparece em cada quadrado da grade: quantidade de limpezas, "inat." (dia inativo), "não real." (dia sem limpeza com motivo informado), 0 (dia de limpeza que passou sem limpeza) ou vazio. */
+export function dayCell(b: Pick<GoalBathroom, "counts_by_day" | "inactive_dates" | "missed_dates" | "missed_reasons">, date: string): DayCell {
   const n = b.counts_by_day[date] ?? 0;
   if (n > 0) return { text: String(n), kind: "count" };
   if (b.inactive_dates.some((x) => x.date === date)) return { text: "inat.", kind: "inactive" };
-  if (b.missed_dates.includes(date)) return { text: "0", kind: "missed" };
+  if (b.missed_dates.includes(date)) {
+    const reason = b.missed_reasons?.[date];
+    return reason ? { text: "não real.", kind: "reason", reason } : { text: "0", kind: "missed" };
+  }
   return { text: "", kind: "empty" };
 }
-const cellTitle: Record<DayCell["kind"], string> = { count: "limpezas no dia", inactive: "dia inativo", missed: "dia de limpeza sem nenhuma limpeza", empty: "sem limpeza prevista ou dia que ainda não chegou" };
+const cellTitle: Record<DayCell["kind"], string> = { count: "limpezas no dia", inactive: "dia inativo", missed: "dia de limpeza sem nenhuma limpeza", reason: "limpeza não realizada", empty: "sem limpeza prevista ou dia que ainda não chegou" };
 
 function DayGrid({ data }: { data: Goals }) {
   const days = daysBetween(data.period.from, data.period.to);
@@ -261,8 +290,8 @@ function DayGrid({ data }: { data: Goals }) {
               {days.map((d) => {
                 const c = dayCell(b, d);
                 return (
-                  <td key={d} title={`${fmtDate(d)}: ${c.kind === "count" ? `${c.text} ` : ""}${cellTitle[c.kind]}`}
-                    className={cn("border-l px-1.5 py-2 text-center tabular-nums", c.kind === "count" && "font-semibold text-ink", c.kind === "inactive" && "bg-secondary/60 text-muted-foreground", c.kind === "missed" && "bg-danger-soft font-extrabold text-danger")}>
+                  <td key={d} title={`${fmtDate(d)}: ${c.kind === "count" ? `${c.text} ` : ""}${cellTitle[c.kind]}${c.reason ? ` — motivo: ${c.reason}` : ""}`}
+                    className={cn("border-l px-1.5 py-2 text-center tabular-nums", c.kind === "count" && "font-semibold text-ink", c.kind === "inactive" && "bg-secondary/60 text-muted-foreground", c.kind === "missed" && "bg-danger-soft font-extrabold text-danger", c.kind === "reason" && "whitespace-nowrap bg-danger-soft font-semibold text-danger")}>
                     {c.text}
                   </td>
                 );
@@ -289,7 +318,7 @@ function DayGrid({ data }: { data: Goals }) {
           </tr>
         </tfoot>
       </table>
-      <p className="border-t px-4 py-2 text-xs text-muted-foreground">Número = limpezas no dia · <strong className="text-danger">0</strong> = dia de limpeza que passou sem limpeza · inat. = dia inativo · vazio = sem limpeza prevista ou dia que ainda não chegou.</p>
+      <p className="border-t px-4 py-2 text-xs text-muted-foreground">Número = limpezas no dia · <strong className="text-danger">0</strong> = dia de limpeza que passou sem limpeza · <strong className="text-danger">não real.</strong> = dia sem limpeza em que o funcionário informou o motivo (passe o mouse para ver) · inat. = dia inativo · vazio = sem limpeza prevista ou dia que ainda não chegou.</p>
     </>
   );
 }
@@ -312,11 +341,12 @@ export function GoalsTab({ search, onChange }: { search: GoalsSearch; onChange: 
   return (
     <>
       <GoalsFilters search={search} onChange={onChange} />
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-5 lg:gap-4">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-3 lg:gap-4">
         <KpiCard label="Limpezas realizadas" tone="info" value={n(s?.done)} caption="todas contam, inclusive as adicionais" />
         <KpiCard label="Banheiros" tone="neutral" value={n(s?.bathrooms)} caption="neste filtro" />
         <KpiCard label="Dias sem limpeza" tone={s?.days_missed ? "danger" : "success"} value={n(s?.days_missed)} caption="soma de dias em que um banheiro ficou sem limpeza" />
         <KpiCard label="Banheiros com dia sem limpeza" tone={s?.bathrooms_with_missed ? "danger" : "success"} value={n(s?.bathrooms_with_missed)} caption={s ? `de ${s.bathrooms} banheiro${s.bathrooms === 1 ? "" : "s"}` : " "} />
+        <KpiCard label="Não realizadas com motivo" tone={s?.impediments ? "warning" : "neutral"} value={n(s?.impediments ?? 0)} caption={'registros de "Não consegui limpar" no período'} />
         <KpiCard label="Dias inativos" tone="neutral" value={n(s?.inactive_days)} caption="inativação, feriado e folga: não contam como falta" />
       </div>
       {q.isPending ? <SkeletonBlock rows={6} /> : q.isError ? <ErrorState message={q.error.message || "Não foi possível carregar as limpezas."} onRetry={() => void q.refetch()} />
@@ -330,7 +360,7 @@ export function GoalsTab({ search, onChange }: { search: GoalsSearch; onChange: 
               <thead className="bg-secondary/60 text-left text-xs uppercase text-muted-foreground">
                 <tr>
                   <th className="w-10 print:hidden" /><th className="px-4 py-2">Banheiro</th><th className="px-4 py-2 text-right">Limpezas realizadas</th>
-                  <th className="px-4 py-2 text-right">Dias com limpeza</th><th className="px-4 py-2 text-right">Dias sem limpeza</th><th className="px-4 py-2 text-right">Dias inativos</th>
+                  <th className="px-4 py-2 text-right">Dias com limpeza</th><th className="px-4 py-2 text-right">Dias sem limpeza</th><th className="px-4 py-2 text-right">Não realizadas (motivo)</th><th className="px-4 py-2 text-right">Dias inativos</th>
                 </tr>
               </thead>
               <tbody className="divide-y">
@@ -352,15 +382,16 @@ export function GoalsTab({ search, onChange }: { search: GoalsSearch; onChange: 
                         <td className="px-4 py-2.5 text-right font-semibold tabular-nums text-ink">{b.done}</td>
                         <td className="px-4 py-2.5 text-right tabular-nums">{b.days_cleaned}</td>
                         <td className={cn("px-4 py-2.5 text-right tabular-nums", b.days_missed > 0 && "font-bold text-danger")}>{b.days_missed}</td>
+                        <td className="px-4 py-2.5 text-right tabular-nums">{b.impediments?.length ?? 0}</td>
                         <td className="px-4 py-2.5 text-right tabular-nums text-muted-foreground">{b.inactive_days}</td>
                       </tr>
-                      {isOpen && <tr><td colSpan={6} className="p-0"><RowDetail b={b} filter={filter} /></td></tr>}
+                      {isOpen && <tr><td colSpan={7} className="p-0"><RowDetail b={b} filter={filter} /></td></tr>}
                     </Fragment>
                   );
                 })}
               </tbody>
             </table>
-            <p className="border-t px-4 py-2 text-xs text-muted-foreground">Clique num banheiro para ver os dias com limpeza (e quantas em cada dia), os dias sem limpeza, os dias inativos e cada limpeza.</p>
+            <p className="border-t px-4 py-2 text-xs text-muted-foreground">Clique num banheiro para ver os dias com limpeza (e quantas em cada dia), os dias sem limpeza, as não realizadas (motivo, observação e foto), os dias inativos e cada limpeza.</p>
           </DataCard>
         )}
     </>

@@ -198,3 +198,17 @@ export const deleteDayOff = (id: number) => api.delete<void>(`/days-off/${id}`);
 export const getGoals = (f?: import("./types").GoalsFilter) => api.get<import("./types").Goals>(`/goals${qs(f)}`);
 /** Planilha .xlsx com os mesmos filtros de getGoals. */
 export const exportGoals = (f?: import("./types").GoalsFilter) => api.download(`/goals/export${qs(f)}`, "limpezas-por-banheiro.xlsx");
+
+// ---------- limpeza não realizada ----------
+export const listImpedimentReasons = () => api.get<import("./types").ImpedimentReason[]>("/impediment-reasons");
+export function createImpediment(input: import("./types").ImpedimentInput) {
+  const f = new FormData();
+  f.set("idempotency_key", input.idempotency_key);
+  f.set("bathroom_id", String(input.bathroom_id));
+  f.set("reason", input.reason);
+  if (input.notes) f.set("notes", input.notes);
+  f.set("client_at", input.client_at);
+  if (input.photo) f.set("photo", input.photo, "motivo.jpg");
+  return api.post<import("./types").Impediment>("/impediments", f);
+}
+export const listImpediments = (f?: import("./types").ImpedimentFilter) => api.get<import("./types").Impediment[]>(`/impediments${qs(f)}`);

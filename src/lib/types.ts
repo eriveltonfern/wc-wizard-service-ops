@@ -275,6 +275,12 @@ export type GoalBathroom = {
   planned_dates: ISODate[];
   days_cleaned: number; days_missed: number; expected_today: boolean; done_today: number;
   cleanings?: GoalCleaning[] | undefined;
+  /** Limpezas não realizadas (com motivo) do período. */
+  impediments?: Impediment[] | undefined;
+  /** Dias sem limpeza que têm motivo informado: data → motivo. */
+  missed_reasons?: Record<ISODate, string> | undefined;
+  /** Só quando o banheiro ainda não foi limpo hoje. */
+  impediment_today?: Impediment | null | undefined;
   // Legado (meta por banheiro): a API ainda pode mandar, as telas não usam.
   goal_source?: "typed" | "calculated" | undefined; initial_goal?: number | undefined; adjusted_goal?: number | undefined;
   pending?: number | undefined; attainment?: number | null | undefined; status?: GoalStatus | undefined;
@@ -282,7 +288,9 @@ export type GoalBathroom = {
 export type GoalsSummary = {
   bathrooms: number; active_today: number; inactive_today: number; inactive_days: number; done: number;
   /** Hoje: banheiros que precisam de limpeza, quantos já foram limpos, quantos faltam e o total de limpezas. */
-  today: { required: number; cleaned: number; not_cleaned: number; cleanings: number };
+  today: { required: number; cleaned: number; not_cleaned: number; cleanings: number; not_cleaned_with_reason?: number | undefined };
+  /** Total de limpezas não realizadas (com motivo) no período. */
+  impediments?: number | undefined;
   /** Soma dos dias em que um banheiro ficou sem limpeza. */
   days_missed: number; bathrooms_with_missed: number;
   // Legado (meta por banheiro): a API ainda pode mandar, as telas não usam.
@@ -295,4 +303,18 @@ export type GoalsFilter = {
   /** Lista separada por vírgula: "1,2,3". */
   bathroom_ids?: string | undefined; user_id?: number | undefined; bathroom_state?: "active" | "inactive" | undefined;
   cleaning_status?: "valid" | "cancelled" | "all" | undefined; detail?: 1 | undefined;
+};
+
+// ---------- Limpeza não realizada (motivo + foto + observação) ----------
+export type ImpedimentReason = { code: string; label: string; notes_required: boolean };
+export type Impediment = {
+  id: number; bathroom: { id: number; name: string; location?: string | null | undefined };
+  contract: { id: number; code: string; name: string }; user: { id: number; name: string };
+  date: ISODate; time: string; registered_at: string; reason: string; reason_label: string;
+  notes?: string | null | undefined; photo_url?: string | null | undefined;
+};
+export type ImpedimentInput = { bathroom_id: number; reason: string; notes?: string | undefined; client_at: string; photo: Blob | null; idempotency_key: string };
+export type ImpedimentFilter = {
+  from?: ISODate | undefined; to?: ISODate | undefined; company_id?: number | undefined; contract_id?: number | undefined;
+  bathroom_id?: number | undefined; user_id?: number | undefined;
 };

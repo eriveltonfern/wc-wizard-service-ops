@@ -31,7 +31,12 @@ export type PvClosing = {
 };
 export type RatingProblem = "sujo" | "sem_papel" | "sem_sabonete" | "mau_cheiro" | "lixo_cheio" | "vazamento" | "outro";
 export type PvRating = { id: number; bathroom_id: number; score: number; problems: RatingProblem[]; comment: string | null; created_at: string; device_key: string };
-export type PreviewDb = { version: number; generated_on: string; cleanings: PvCleaning[]; cancelled_tasks: string[]; tickets: PvTicket[]; closings: PvClosing[]; ratings: PvRating[]; days_off?: PvDayOff[] };
+export type PreviewDb = { version: number; generated_on: string; cleanings: PvCleaning[]; cancelled_tasks: string[]; tickets: PvTicket[]; closings: PvClosing[]; ratings: PvRating[]; days_off?: PvDayOff[]; impediments?: PvImpediment[] };
+/** Limpeza não realizada: motivo + foto + observação. */
+export type PvImpediment = {
+  id: number; bathroom_id: number; contract_id: number; user_id: number; registered_at: string; client_at: string;
+  reason: string; notes: string | null; photo: string | null; idempotency_key: string | null;
+};
 export type PvDayOff = { id: number; contract_id: number; date: string; reason: string; created_by: { id: number; name: string }; created_at: string };
 
 /** Dias de histórico nos dados de exemplo e prazo de guarda das fotos. */
@@ -314,6 +319,32 @@ function genRatings(d: MockDb, now: Date, r: () => number): PvRating[] {
   return out.sort((a, z) => a.created_at.localeCompare(z.created_at)).map((x, i) => ({ ...x, id: i + 1 }));
 }
 
+/** Alguns registros de exemplo de "limpeza não realizada" (ontem e hoje), em banheiros que ficaram sem limpeza. */
+function seedImpediments(d: MockDb, p: PreviewDb, now = new Date()): PvImpediment[] {
+  const today = opDate(now);
+  const reasons = ["portao_fechado", "acesso_bloqueado", "falta_material", "banheiro_ocupado"];
+  const notes = ["Portão da obra trancado, ninguém na portaria.", null, "Sem produto de limpeza no depósito.", null];
+  const out: PvImpediment[] = [];
+  for (const date of [addDays(today, -1), today]) {
+    let n = 0;
+    for (const b of d.bathrooms) {
+      if (n >= 2) break;
+      const c = d.contracts.find((x) => x.id === b.contract_id);
+      if (!c || b.status !== "active" || c.status !== "active" || !planOf(b, c).weekdays.includes(weekday(date)) || interdicted(d, b.id, date)) continue;
+      if (p.cleanings.some((x) => x.bathroom_id === b.id && opDate(new Date(x.client_finished_at)) === date)) continue;
+      const uid = workersFor(d, b, c, date)[0];
+      if (!uid) continue;
+      const at = date === today ? new Date(now.getTime() - (20 + n * 15) * 60000) : atHour(date, 9, 20 + n * 25);
+      if (opDate(at) !== date) continue;
+      const k = out.length;
+      out.push({ id: k + 1, bathroom_id: b.id, contract_id: c.id, user_id: uid, registered_at: at.toISOString(), client_at: at.toISOString(),
+        reason: reasons[k % reasons.length]!, notes: notes[k % notes.length] ?? null, photo: "exemplo", idempotency_key: null });
+      n++;
+    }
+  }
+  return out;
+}
+
 export const loadedPreview = () => pdb;
 
 export function loadPreview(d: MockDb): PreviewDb {
@@ -327,6 +358,7 @@ export function loadPreview(d: MockDb): PreviewDb {
     pdb = generate(d);
   }
   pdb.ratings ??= [];
+  pdb.impediments ??= seedImpediments(d, pdb);
   purgePhotos(pdb);
   savePreview();
   return pdb;

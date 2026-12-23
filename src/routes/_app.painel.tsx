@@ -4,7 +4,8 @@ import { useQueries, useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { meQuery } from "@/lib/auth";
 import { CheckCircle2 } from "lucide-react";
 import { getContractActivation, getGoals, listBathrooms, listCompanies, listContracts, listPendingTasks, listRatings, listTickets } from "@/lib/endpoints";
-import type { ActivationMissing } from "@/lib/types";
+import type { ActivationMissing, Impediment } from "@/lib/types";
+import { ImpedimentSheet } from "@/components/field/ImpedimentDetail";
 import { PageHeader, PageHelp } from "@/components/layout/PageHeader";
 import { AttentionList, AttentionRow, DataCard, ErrorState, KpiCard, KpiGrid, Pill, SkeletonBlock } from "@/components/ui-kit";
 import { PreviewBanner, shiftWindowLabel } from "@/components/field/kit";
@@ -41,6 +42,7 @@ function PainelPage() {
   const readOnly = me.role === "fiscal";
   const [cat, setCat] = useState<"" | "chamados" | "avaliacoes" | "empresas" | "atrasadas" | "contratos">("");
   const [period, setPeriod] = useState<"hoje" | "mes">("hoje");
+  const [imp, setImp] = useState<Impediment | null>(null);
   const today = todayIso();
   const month = today.slice(0, 7);
   const numeros = isModuleOn("numeros");
@@ -116,7 +118,7 @@ function PainelPage() {
       <PageHelp>
         {readOnly ? "Os números mostram os contratos que você acompanha. É só para leitura. " : ""}
         Obrigatório: pelo menos 1 limpeza por banheiro em cada dia de limpeza (dias da semana do contrato). Limpezas adicionais no mesmo dia também contam. Dia sem limpeza = dia de limpeza que passou sem nenhuma limpeza no banheiro. Dias inativos (inativação, feriado, folga) não contam como falta. Não há aprovação: a limpeza vale quando é enviada.
-        <span className="mt-2 block">"Hoje" mostra quais banheiros já foram limpos e quais ainda não. "Este mês" mostra quantas limpezas cada banheiro teve e os dias sem limpeza. Em "Precisa de atenção" ficam só coisas de agora: limpezas atrasadas de hoje, chamados urgentes, avaliações com nota 1–2 das últimas 24 horas, empresas sem fiscal e contratos parados.</span>
+        <span className="mt-2 block">"Hoje" mostra quais banheiros já foram limpos e quais ainda não. "Este mês" mostra quantas limpezas cada banheiro teve e os dias sem limpeza. Quando o funcionário registra "Não consegui limpar", o motivo aparece no banheiro em "Não limpos hoje": clique para ver a foto, o horário e a observação. Em "Precisa de atenção" ficam só coisas de agora: limpezas atrasadas de hoje, chamados urgentes, avaliações com nota 1–2 das últimas 24 horas, empresas sem fiscal e contratos parados.</span>
       </PageHelp>
       <div className="flex flex-wrap items-end justify-between gap-3">
         <PageHeader title={readOnly ? "Painel do contrato" : "Painel"} subtitle="O que precisa da sua atenção agora." />
@@ -132,7 +134,7 @@ function PainelPage() {
       <KpiGrid>
         <KpiCard label="Limpezas obrigatórias hoje" tone="info" value={gn(g?.today.required)} caption="1 por banheiro ativo" />
         <KpiCard label="Banheiros limpos" tone="success" value={gn(g?.today.cleaned)} caption={g ? `de ${g.today.required}` : " "} />
-        <KpiCard label="Banheiros não limpos" tone={g?.today.not_cleaned ? "danger" : "success"} value={gn(g?.today.not_cleaned)} caption="ainda sem limpeza hoje" />
+        <KpiCard label="Banheiros não limpos" tone={g?.today.not_cleaned ? "danger" : "success"} value={gn(g?.today.not_cleaned)} caption={g?.today.not_cleaned_with_reason ? `${g.today.not_cleaned_with_reason} com motivo informado` : "ainda sem limpeza hoje"} />
         <KpiCard label="Limpezas realizadas hoje" tone="info" value={gn(g?.today.cleanings)} caption="inclui as adicionais" />
       </KpiGrid>
       ) : numeros ? (
@@ -159,7 +161,9 @@ function PainelPage() {
             <DataCard title="Não limpos hoje" actions={<span className={cn("text-sm font-semibold tabular-nums", notCleaned.length ? "text-danger" : "text-muted-foreground")}>{notCleaned.length}</span>}>
               {notCleaned.length === 0 ? <p className="flex items-center justify-center gap-2 px-4 py-8 text-sm font-semibold text-success"><CheckCircle2 className="h-5 w-5" />Todos os banheiros de hoje já foram limpos.</p> : (
                 <ul className="max-h-96 divide-y overflow-y-auto">
-                  {notCleaned.map((b) => <AttentionRow key={b.bathroom.id} to="/banheiros/$id" params={{ id: String(b.bathroom.id) }} name={b.bathroom.name} detail={b.bathroom.location || b.contract.code} pills={<Pill tone="danger">Sem limpeza</Pill>} />)}
+                  {notCleaned.map((b) => b.impediment_today
+                    ? <AttentionRow key={b.bathroom.id} onClick={() => setImp(b.impediment_today ?? null)} name={b.bathroom.name} detail={b.bathroom.location || b.contract.code} pills={<Pill tone="danger">{b.impediment_today.reason_label}</Pill>} />
+                    : <AttentionRow key={b.bathroom.id} to="/banheiros/$id" params={{ id: String(b.bathroom.id) }} name={b.bathroom.name} detail={b.bathroom.location || b.contract.code} pills={<Pill tone="danger">Sem limpeza</Pill>} />)}
                 </ul>
               )}
             </DataCard>
@@ -178,7 +182,7 @@ function PainelPage() {
               <div className="max-h-[28rem] overflow-y-auto">
                 <table className="w-full text-sm">
                   <thead className="sticky top-0 bg-secondary text-left text-xs uppercase text-muted-foreground">
-                    <tr><th className="px-4 py-2">Banheiro</th><th className="px-4 py-2 text-right">Limpezas no mês</th><th className="px-4 py-2 text-right">Dias com limpeza</th><th className="px-4 py-2 text-right">Dias sem limpeza</th></tr>
+                    <tr><th className="px-4 py-2">Banheiro</th><th className="px-4 py-2 text-right">Limpezas no mês</th><th className="px-4 py-2 text-right">Dias com limpeza</th><th className="px-4 py-2 text-right">Dias sem limpeza</th><th className="px-4 py-2 text-right">Não realizadas (motivo)</th></tr>
                   </thead>
                   <tbody className="divide-y">
                     {byMissed.map((b) => (
@@ -188,6 +192,7 @@ function PainelPage() {
                         <td className="px-4 py-2.5 text-right font-semibold tabular-nums text-ink">{b.done}</td>
                         <td className="px-4 py-2.5 text-right tabular-nums">{b.days_cleaned}</td>
                         <td className={cn("px-4 py-2.5 text-right tabular-nums", b.days_missed > 0 && "font-bold text-danger")}>{b.days_missed}</td>
+                        <td className="px-4 py-2.5 text-right tabular-nums">{b.impediments?.length ?? 0}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -219,6 +224,7 @@ function PainelPage() {
               </AttentionList>
             )}
       </div>
+      <ImpedimentSheet item={imp} onClose={() => setImp(null)} />
     </div>
   );
 }
